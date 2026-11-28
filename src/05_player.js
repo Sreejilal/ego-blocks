@@ -119,6 +119,7 @@ class Player {
     this.flow = 0; this.flowT = 0; this.gamble = null; this.awake = 0; this.awakeT = 0;
     this.fx = {}; this.item = null; this.corePow = null; this.callT = 0; // corePow: an OMEGA CORES power to use (CORE_POWERS index)
     this.speedMul = 1; this.fit = 1; // fit: sprint drain (bots: fitter with skill)
+    this.shotMul = 1; this.energy = 1; this.tires = false; // shotMul: a ranked-up character (Grow); energy: TIREDNESS in MY CLUB matches (tires: this one gets tired)
     this.mods = { speed: 1, shot: 1, stamRegen: 1, stamDrain: 1, cdRate: 1, tackleRange: 1, tackleCd: 1 };
     this.stats = { goals: 0, assists: 0, shots: 0, onTarget: 0, tackles: 0, saves: 0, passes: 0, steals: 0 };
     this.ai = { think: rand(0, 0.3), target: V3(), wantShot: null, runT: 0, runTarget: null, offU: rand(-2, 2), offV: rand(-2, 2), offT: 0, dodgeIn: -1, abilIn: rand(1, 3), mark: null, task: 'pos' };
@@ -204,7 +205,7 @@ class Player {
   }
   computeMods() {
     const m = this.mods;
-    m.speed = this.speedMul; m.shot = 1; m.stamRegen = 1; m.stamDrain = 1; m.cdRate = 1; m.tackleRange = 1; m.tackleCd = 1;
+    m.speed = this.speedMul; m.shot = this.shotMul; m.stamRegen = 1; m.stamDrain = 1; m.cdRate = 1; m.tackleRange = 1; m.tackleCd = 1;
     if (this.flowT > 0) {
       const f = this.flowId ? FLOWS[this.flowId] : null;
       if (!f) m.speed *= 1.08;
@@ -224,6 +225,7 @@ class Player {
         if (fm.tackleCd) m.tackleCd *= fm.tackleCd;
       }
     }
+    if (this.tires && !this.isHuman && this.energy < ENERGY_LOW) { const k = this.energy / ENERGY_LOW; m.speed *= lerp(ENERGY_SLOW, 1, k); m.stamRegen *= lerp(0.7, 1, k); } // tired: slower, and the sprint comes back slower
     if (this.awakeT > 0 && this.style.awaken) {
       const am = this.style.awaken.mods || {};
       m.cdRate *= 2 * (am.cdRate || 1);
@@ -290,6 +292,7 @@ class Player {
       const moving = this.mx * this.mx + this.mz * this.mz > 0.01;
       if (this.exhausted && this.stamina >= STAM_BACK) this.exhausted = false;
       const sprinting = this.sprint && moving && !this.exhausted && this.stamina > 0 && !this.charging;
+      if (this.tires && !this.isHuman) this.energy = Math.max(0, this.energy - dt * (ENERGY_BASE + (sprinting ? ENERGY_RUN : 0))); // TIREDNESS: the match wears bots down, sprinting most
       let base = sprinting ? SPRINT_SPEED : RUN_SPEED;
       if (this.isGK) base *= 0.96;
       if (this.exhausted) base *= OUT_OF_BREATH;

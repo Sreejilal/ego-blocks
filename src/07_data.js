@@ -1285,7 +1285,7 @@ const ROLE_ORDER = ['ST', 'FW', 'MID', 'LW', 'RW', 'DEF', 'DEF2'];
 const PRESET_MAX = 20, PRESET_NAME_MAX = 18;
 const ROLE_INFO = { GK: ['KEEPER', 'SAVE THEIR SHOTS'], ST: ['STRIKER', 'SCORE GOALS'], FW: ['FORWARD', 'SECOND STRIKER'], MID: ['MIDFIELD', 'PASS AND RUN'], LW: ['LEFT WING', 'RUN THE LEFT SIDE'], RW: ['RIGHT WING', 'RUN THE RIGHT SIDE'], DEF: ['DEFENDER', 'STOP THEIR ATTACKS'], DEF2: ['SIDE DEFENDER', 'GUARD THE SIDE'] };
 const leadRole = (roles) => roles.filter((r) => r !== 'GK').sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b))[0];
-const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
+const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked' && mode !== 'rankedsolo') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
 /* the featured mode changes every 3 hours on a fixed schedule from the clock (UTC), so everyone sees the same one */
 const FEATURED = ['heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
 /** how each mode looks in the menus (owner, Nov 25 2026: "make the ui better especially the mode choosers"): its pixel icon
@@ -1367,9 +1367,59 @@ const mySlot = (d) => (d.pos === 'GK' ? 'GK' : SQUAD_OF[d.pos && d.posFor === d.
 /** the starters' ratings averaged (a spot nobody was put in is ROOKIE's) */
 function teamOvr(d) {
   const me = mySlot(d);
-  const r = SQUAD_KEYS.map((k) => (k === me ? ovrOf(d.style, k) : ovrOf(d.squad[k] || 'ROOKIE', k)));
+  const r = SQUAD_KEYS.map((k) => (k === me ? ovrLv(d, d.style, k) : d.squad[k] ? ovrLv(d, d.squad[k], k) : ovrOf('ROOKIE', k)));
   return Math.round(r.reduce((a, v) => a + v, 0) / r.length);
-} // a line-up spot -> its squad slot
+}
+/* PLAYER RANKS (owner, Nov 28 2026: "you should be able to rank up your player if they have been playing for a long time"):
+   every character of yours earns XP for the time it plays in your matches (your captain too, a sub for its minutes, goals
+   on top). A full bar means RANK UP (a button on the player in MY CLUB): +1 rating, and in offline matches a little more
+   speed (GROW_SPEED) and shot power (GROW_SHOT) for each rank above 1. Save.data.growth[id] = { xp, lv }, lv 1 to GROW_MAX */
+const GROW_MAX = 10, GROW_XP = 60, GROW_WIN = 20, GROW_DRAW = 8, GROW_GOAL = 10, GROW_SPEED = 0.005, GROW_SHOT = 0.008;
+const Grow = {
+  of(d, id) { return (d.growth && d.growth[id]) || { xp: 0, lv: 1 }; },
+  lv(d, id) { return this.of(d, id).lv || 1; },
+  /** XP from one rank to the next: 120, 180, 240 ... */
+  need(lv) { return 120 + 60 * (lv - 1); },
+  ready(d, id) { const g = this.of(d, id); return g.lv < GROW_MAX && g.xp >= this.need(g.lv); },
+  add(d, id, xp) {
+    if (!STYLES[id] || !(xp > 0)) return 0;
+    d.growth = d.growth || {}; const g = d.growth[id] || (d.growth[id] = { xp: 0, lv: 1 });
+    if (g.lv >= GROW_MAX) return 0;
+    xp = Math.round(xp); g.xp = Math.min(g.xp + xp, 99999); return xp;
+  },
+  up(d, id) { if (!this.ready(d, id)) return false; const g = d.growth[id]; g.xp -= this.need(g.lv); g.lv++; return true; },
+  /** after a match: XP for every character of yours that played (played: seconds on the pitch by style), by the share of
+      the match it played, more for a win or a draw, and GROW_GOAL a goal. Returns [{ id, xp, ready }] */
+  award(d, played, len, res, goals) {
+    const out = [];
+    for (const id in played) {
+      if (!STYLES[id] || (id !== d.style && !d.styles.includes(id))) continue;
+      const f = Math.min(1, played[id] / Math.max(1, len));
+      if (f < 0.04) continue;
+      const xp = this.add(d, id, GROW_XP * f + (res === 'win' ? GROW_WIN : res === 'draw' ? GROW_DRAW : 0) * f + GROW_GOAL * ((goals && goals[id]) || 0));
+      if (xp) out.push({ id, xp, ready: this.ready(d, id) });
+    }
+    return out.sort((a, b) => b.xp - a.xp);
+  },
+};
+/** a character's rating with its rank (ovrOf is the plain card) */
+const ovrLv = (d, id, slot) => ovrOf(id, slot) + (STYLES[id] ? Grow.lv(d, id) - 1 : 0);
+/* the four numbers on a player card (owner, Nov 28 2026: "the card designs are way too basic"): from the rating, the
+   character's role, its Awakening (speed, shot) and a little of its own, plus its rank. Keepers show DIV HAN KIC REF */
+const CARD_STAT_ROLE = { ST: [-2, 5, -6, -24], WING: [5, -2, -2, -22], MID: [-5, -5, 5, -6], DEF: [-8, -20, -4, 5], GK: [1, -2, -3, 4] };
+const CARD_STATS = ['PAC', 'SHO', 'PAS', 'DEF'], CARD_STATS_GK = ['DIV', 'HAN', 'KIC', 'REF'];
+function cardStats(id, lv = 1) {
+  const st = STYLES[id]; if (!st) return [0, 0, 0, 0];
+  const o = OVR_BASE[st.rarity] || 70, r = CARD_STAT_ROLE[st.role] || CARD_STAT_ROLE.ST, am = (st.awaken && st.awaken.mods) || {};
+  let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const add = [am.speed ? (am.speed - 1) * 40 : 0, am.shot ? (am.shot - 1) * 40 : 0, 0, am.tackleRange ? (am.tackleRange - 1) * 12 : 0];
+  return r.map((v, i) => clamp(Math.round(o + v + add[i] + ((h >>> (i * 5)) % 7) - 3 + (lv - 1)), 30, 99));
+}
+/* TIREDNESS (owner, Nov 28 2026: "subs are useless as of now"): in your offline matches with MY CLUB every bot on both teams
+   (never you, never a keeper) tires as the match goes on (ENERGY_BASE a second, ENERGY_RUN more while sprinting). Under
+   ENERGY_LOW it slows down, to ENERGY_SLOW of its speed when empty, and its sprint comes back slower. A sub comes on fresh;
+   AUTO SUBS (Save.data.autoSubs) bring the bench on for the most tired at AUTO_SUB_AT of the match */
+const ENERGY_BASE = 0.0021, ENERGY_RUN = 0.0042, ENERGY_LOW = 0.6, ENERGY_SLOW = 0.86, AUTO_SUB_AT = [0.45, 0.7], AUTO_SUB_BELOW = 0.62; // a line-up spot -> its squad slot
 const Story = {
   goalText(g) { if (g.stars) return 'GET ' + g.stars + (g.stars > 1 ? ' STARS' : ' STAR'); return 'WIN' + (g.by ? ' BY ' + g.by : '') + (g.mine ? ' AND SCORE ' + g.mine + ' YOURSELF' : '') + (g.clean ? ' WITHOUT LETTING ONE IN' : ''); },
   rewardList(r) { return [r.em ? '+' + r.em + ' EMERALDS' : null, r.bp ? '+' + r.bp + ' BLUEPRINTS' : null, r.style ? 'NEW CHARACTER: ' + STYLES[r.style].name : null].filter(Boolean); },
@@ -1606,7 +1656,7 @@ function dayKey(t = Date.now()) { const d = new Date(t); return d.getFullYear() 
    MKT_OFFERS characters for emeralds (MKT_PRICE by rarity). Selling one of yours pays MKT_SELL of its price and puts it
    back on the market for more: each sale of a character raises its price by MKT_UP (Save.data.market.sold counts them).
    Story characters are never bought or sold, your captain (the style you play) cannot be sold */
-const MKT_PRICE = { Rare: 400, Epic: 900, Legendary: 2000, Mythic: 3500, Generational: 6000 };
+const MKT_PRICE = { Rare: 900, Epic: 2000, Legendary: 4500, Mythic: 8000, Generational: 14000 }; // owner, Nov 28 2026: "the prices are a bit of a bargain" (they were 400, 900, 2000, 3500, 6000)
 const MKT_OFFERS = 6, MKT_SELL = 0.5, MKT_UP = 1.25;
 const Market = {
   price(d, id) { const st = STYLES[id]; return Math.round((MKT_PRICE[st.rarity] || 400) * Math.pow(MKT_UP, d.market.sold[id] || 0) / 10) * 10; },
@@ -1636,7 +1686,7 @@ const Market = {
     if (!this.canSell(d, id)) return STYLES[id] && STYLES[id].story ? 'STORY CHARACTERS STAY' : id === d.style ? 'THAT IS YOUR CAPTAIN' : 'YOU DO NOT HAVE THEM';
     d.emeralds += this.sellPrice(d, id); d.styles = d.styles.filter((x) => x !== id);
     for (const k of ['ST', 'WING', 'MID', 'DEF', 'GK']) if (d.squad[k] === id) delete d.squad[k];
-    d.squad.bench = (d.squad.bench || []).filter((x) => x !== id); delete d.squadLook[id];
+    d.squad.bench = (d.squad.bench || []).filter((x) => x !== id); delete d.squadLook[id]; if (d.growth) delete d.growth[id]; // a player you sell starts again at rank 1
     d.market.sold[id] = (d.market.sold[id] || 0) + 1; if (!d.market.listed.includes(id)) d.market.listed.push(id);
     return true;
   },

@@ -6,7 +6,8 @@ const Hud = { toast() {}, label() {}, banner() {}, goal() {}, flowReady() {}, cu
 const BOT_NAMES = ['BLOK', 'CUBO', 'PIXL', 'VOXX', 'CHUNK', 'BRIK', 'TILE', 'STAK', 'OBBY', 'GRAV', 'LOAM', 'SLAB', 'COBB', 'FLINT', 'QUARTZ', 'MOSS', 'DUSK', 'EMBR', 'RUNE', 'KRYS', 'BYTE', 'NOVA', 'REDS', 'TUFF'];
 const MODES = {
   // rewards: offline, only these full-time matches give rewards (online with friends, every mode does)
-  ranked: { name: 'RANKED', ranked: true, items: false, rewards: true },
+  ranked: { name: 'RANKED TEAM', ranked: true, items: false, rewards: true }, // owner, Nov 28 2026: two RANKED modes: your MY CLUB team plays with you here,
+  rankedsolo: { name: 'RANKED SOLO', ranked: true, solo: true, items: false, rewards: true }, // and here random teammates (not your team): one rank for both
   quick: { name: 'QUICK MATCH', ranked: false, items: false, rewards: true }, // 4v4: keeper, defender, midfielder, striker (owner: a midfielder that played up front like a striker was confusing)
   lawless: { name: 'LAWLESS', ranked: false, items: true, rewards: true },
   koth: { name: 'KING OF THE HILL', ranked: false, items: false, hill: true, tip: 'HOLD THE BALL IN THE RING FOR POINTS \u00b7 GOALS ARE WORTH 3' },
@@ -65,7 +66,14 @@ class Match {
     if (this.cfg.heist) this.buildHeist();
     if (this.cfg.chaos) this.chaos = { on: null, t: CHAOS_FIRST, last: null };
     if (this.cfg.bomb) this.bomb = { t: BOMB_FUSE };
+    this.growth = !opts.humans && opts.growth ? opts.growth : null; // PLAYER RANKS: your characters' ranks (offline only)
     this.buildTeams(opts);
+    // TIREDNESS (owner: "subs are useless"): your MY CLUB matches wear every bot down, so fresh legs from the bench matter;
+    // played / goalsBy: your characters' time on the pitch and goals, for their PLAYER RANK XP
+    this.fatigue = !this.online && !!opts.squad && !!this.human && !this.cfg.practice && !this.cfg.tutorial && !this.cfg.drill;
+    this.autoSubs = this.fatigue && opts.autoSubs !== false; this.subAt = 0; this.subDue = 0; this.subDueT = 0; this.tiredTold = {};
+    this.played = {}; this.goalsBy = {};
+    for (const p of this.players) { if (this.fatigue && !p.isGK) p.tires = true; this.grown(p); }
     // whose PASS calls make teammates look up (the human; in a test match, a bot striker that calls like a human)
     this.caller = opts.caller ? this.teams[0].find((p) => p.role === leadRole(this.rolesFor(0))) : this.autopilot ? null : this.human;
     if (this.cfg.practice && this.human) this.startFreeKicks(); else if (this.cfg.tutorial && this.human) this.startTutorial(); else if (this.cfg.drill && this.human) this.startDrill(); else this.setupKickoff(0, true, !!opts.intro); // the intro (Game.beginIntro): no kickoff banner until it is over
@@ -123,6 +131,7 @@ class Match {
           const sk = opts.teamD ? opts.teamD[team] : this.d;
           p.speedMul = 1 + 0.045 * sk; p.fit = 1.1 - 0.25 * sk;
         }
+        if (!net && (human || (sq && STYLES[sq]))) p.mine = true; // one of your own characters (your captain, MY CLUB): it earns PLAYER RANK XP
         this.players.push(p); this.teams[team].push(p);
         if (net) { p.netId = net.id; this.humans.push(p); } else if (human) this.human = p;
       }
@@ -265,9 +274,9 @@ class Match {
       p.ai.wantShot = null; p.ai.dodgeIn = -1; p.ai.task = 'pos'; p.ai.receive = null; p.ai.runT = 0;
     }
     if (quiet) return;
-    if (first && this.mode === 'ranked') Hud.banner('VS ' + TIER_NAMES[this.tier], TEAM[1].full + ' \u00b7 ' + TIER_NAMES[this.tier] + ' BOTS \u00b7 WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15', TIER_MATS[this.tier].a);
+    if (first && this.cfg.ranked) Hud.banner((this.cfg.solo ? 'SOLO VS ' : 'TEAM VS ') + TIER_NAMES[this.tier], TEAM[1].full + ' \u00b7 ' + TIER_NAMES[this.tier] + ' BOTS \u00b7 WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15', TIER_MATS[this.tier].a);
     else if (first && this.cfg.tip) Hud.banner(this.cfg.name, this.cfg.tip, '#b65cff');
-    else if (first) Hud.banner(this.cfg.name, this.mode === 'ranked' ? 'WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15' : this.mode === 'lawless' ? (Touch.on ? 'GRAB THE ? BLOCKS \u00b7 TAP ITEM TO USE' : 'GRAB THE ? BLOCKS \u00b7 X USES YOUR ITEM') : 'NO RANK ON THE LINE', TEAM[0].hex);
+    else if (first) Hud.banner(this.cfg.name, this.cfg.ranked ? 'WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15' : this.mode === 'lawless' ? (Touch.on ? 'GRAB THE ? BLOCKS \u00b7 TAP ITEM TO USE' : 'GRAB THE ? BLOCKS \u00b7 X USES YOUR ITEM') : 'NO RANK ON THE LINE', TEAM[0].hex);
     else Hud.banner('KICKOFF', TEAM[team].name + ' BALL', TEAM[team].hex);
     if (!first && this.human && Touch.on) Touch.faceGoal(this);
     if (first && this.size === 5 && this.human) this.toast('THEY PLAY ' + this.setupOf(1 - this.human.team).name + ' · YOU PLAY ' + this.setupOf(this.human.team).name, 'gold', this.human);
@@ -294,7 +303,8 @@ class Match {
     if (ph === 'goal' && this.tut && this.phaseT >= 2) { this.phase = 'play'; this.phaseT = 0; const h = this.human; this.ball.reset(clamp(h.pos.x, -F.W + 2, F.W - 2), clamp(h.pos.z, -F.L + 3, F.L - 3)); }
     if (ph === 'goal' && !this.tut && this.phaseT >= (this.fk ? 2.4 : 3.9)) { if (this.fk) this.nextFreeKick(); else if (this.pendingEnd) this.endMatch(); else this.setupKickoff(1 - this.lastGoal.team); }
     if (ph === 'out' && this.phaseT >= 1.05) this.doRestart();
-    if ((ph === 'play' || ph === 'out') && !this.fk && !this.tut && !this.drill) this.tickClock(dt);
+    if ((ph === 'play' || ph === 'out') && !this.fk && !this.tut && !this.drill) { this.tickClock(dt); this.tickSquad(dt, true); }
+    else if ((ph === 'kickoff' || ph === 'goal') && this.fatigue && this.subDue) this.tickSquad(dt, false); // a stop in play: a good moment for a sub that is due
     if (this.drill) this.updateDrill(dt);
     if (this.hill && ph === 'play' && !this.fk) this.updateHill(dt);
     if (this.heist) this.updateHeist(dt);
@@ -333,6 +343,37 @@ class Match {
     if (this.cfg.items && !this.fk) this.updateItems(dt);
     this.updateFx(dt);
     for (const p of this.players) p.animate(dt);
+  }
+  /** PLAYER RANKS: a character of yours (p.mine) that is ranked up is a little quicker and shoots a little harder */
+  grown(p) {
+    const g = p.mine && this.growth && this.growth[p.styleId], lv = g ? g.lv || 1 : 1;
+    if (lv > 1) { p.speedMul *= 1 + GROW_SPEED * (lv - 1); p.shotMul = 1 + GROW_SHOT * (lv - 1); }
+  }
+  /** while the clock runs: your characters' time on the pitch, and AUTO SUBS for tired bots at AUTO_SUB_AT of the match
+      (done at the next stop in play, or 12s later anyway); without auto subs a note says who is tired */
+  tickSquad(dt, live) {
+    const h = this.human; if (!h || this.online) return;
+    if (live) for (const p of this.teams[h.team]) if (p.mine) this.played[p.styleId] = (this.played[p.styleId] || 0) + dt;
+    if (!this.fatigue) return;
+    const frac = this.golden ? 1 : 1 - this.clock / this.len;
+    if (live && this.subAt < AUTO_SUB_AT.length && frac >= AUTO_SUB_AT[this.subAt]) { this.subAt++; this.subDue += this.subAt; this.subDueT = 0; }
+    const benchOk = this.bench.length && this.subsLeft > 0;
+    if (!this.autoSubs) {
+      if (benchOk) for (const p of this.teams[h.team]) if (p.tires && !p.isHuman && p.energy < 0.4 && !this.tiredTold[p.role]) { this.tiredTold[p.role] = true; this.toast((ROLE_INFO[p.role] ? ROLE_INFO[p.role][0] : p.role) + ' ' + p.style.name + ' IS TIRED \u00b7 PAUSE FOR SUBS', 'gold', h); break; }
+      return;
+    }
+    if (!this.subDue) return;
+    this.subDueT += dt;
+    if (this.phase === 'play' && this.subDueT < 12) return;
+    let n = this.subDue; this.subDue = 0;
+    const tired = this.teams[h.team].filter((p) => p.tires && !p.isHuman && !p.isGK && p.energy < AUTO_SUB_BELOW).sort((a, b) => a.energy - b.energy);
+    for (const p of tired) {
+      if (n <= 0 || this.subsLeft <= 0) break;
+      const slot = SQUAD_OF[p.role] || 'MID', id = this.bench.filter((x) => STYLES[x] && !STYLES[x].gk).sort((a, b) => ovrOf(b, slot) - ovrOf(a, slot))[0];
+      if (!id) break;
+      const was = p.style.name, q = this.subIn(p, id);
+      if (q) { n--; this.toast('AUTO SUB: ' + q.style.name + ' ON FOR ' + was + ' (TIRED)', 'good', h); }
+    }
   }
   tickClock(dt) {
     if (!this.golden) {
@@ -1628,6 +1669,8 @@ class Match {
     const sl = this.squadLooks && this.squadLooks[id];
     const p = new Player(this, { team: old.team, role: old.role, human: false, style: id, flow: sl && sl.flow && FLOWS[sl.flow] ? sl.flow : null, look: sl ? squadLookIds(sl) : botLook(), skin: null, number: num, name: pick(BOT_NAMES.filter((n) => !this.players.some((q) => q.name === n))) || old.name });
     p.pos.copy(old.pos); p.yaw = old.yaw;
+    p.mine = true; p.tires = this.fatigue; p.energy = 1; this.grown(p); // fresh legs from the bench (TIREDNESS), and its PLAYER RANK
+    if (old.speedMul !== 1 && !old.mine) p.speedMul *= old.speedMul; // (a test team's skill speed stays with the spot)
     const b = this.ball, had = b.owner === old;
     this.players[this.players.indexOf(old)] = p; const T = this.teams[old.team]; T[T.indexOf(old)] = p;
     if (had) { b.owner = null; this.possess(p, true); }
@@ -1979,6 +2022,7 @@ class Match {
     }
     this.lastGoal = { team, scorer, assister, own };
     if (scorer && scorer === this.human) this.myGoals++; // STORY goals like "score 2 yourself"
+    if (scorer && scorer.mine) this.goalsBy[scorer.styleId] = (this.goalsBy[scorer.styleId] || 0) + 1; // PLAYER RANKS: XP for goals
     if (this.heist && this.heist.last && !this.pendingEnd) { const L = this.heist.last; this.heistPower(team, L.jack ? HEIST_JACK : L.r, scorer); } // the core's power
     if (scorer && scorer.isHuman && k && (k.type === 'shot' || k.type === 'header')) {
       const F = this.featsOf(scorer);

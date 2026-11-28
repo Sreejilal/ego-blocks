@@ -6,12 +6,14 @@
    profile cards. Lives on the Profile screen.
    ===================================================================== */
 const GUEST_KEY = 'scorz.save.guest'; // the guest progress, kept aside while you are signed in
+const ACCTS_KEY = 'scorz.accounts'; // names signed in on this device before (names only), to sign back in quickly
 const Account = {
   user: null, token: null, friends: [], requests: [], pending: false, syncT: 0, msg: '',
   init() {
     if (Portal.on) return; // on CrazyGames only their account is allowed
     const a = Save.data.account;
-    if (a && a.token) { this.user = a.user; this.token = a.token; this.refresh(); }
+    if (a && a.token) { this.user = a.user; this.token = a.token; this.refresh(); this.remember(a.user); }
+    this.chip();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.upload(true); });
   },
   base() { return Net.serverUrl().replace(/^ws/, 'http').replace(/\/ws$/, ''); },
@@ -30,13 +32,18 @@ const Account = {
     if (r.error) { this.msg = r.error; UI.renderProfile(); return r; }
     this.user = r.user; this.token = r.token;
     const me = await this.api('me');
-    try { localStorage.setItem(GUEST_KEY, JSON.stringify(Save.data)); } catch (e) {}
+    if (me.error) { this.user = null; this.token = null; this.msg = me.error; UI.renderProfile(); this.renderPop(); return me; } // could not read the account's progress: change nothing on this device
+    // owner, Nov 28 2026: "when I switch it still keeps my account". Signing in to an account that has its own progress
+    // keeps the guest progress aside (it comes back when you sign out). A new account (or one with nothing saved) TAKES the
+    // guest progress, so nothing is left behind: signing out then is a fresh guest, not a copy of the account
+    try { if (me.save) localStorage.setItem(GUEST_KEY, JSON.stringify(Save.data)); else localStorage.removeItem(GUEST_KEY); } catch (e) {}
     if (me.save) this.useSave(me.save); // your account's progress replaces the guest progress on this device
+    this.remember(r.user);
     Save.data.account = { user: this.user, token: this.token }; Save.data.name = this.user;
     Save.save();
     if (!me.save) await this.upload();
     this.msg = create ? 'ACCOUNT MADE. YOUR PROGRESS IS SAVED ON THE SERVER.' : 'SIGNED IN. WELCOME BACK.';
-    Net.hello(); this.refresh();
+    Net.hello(); this.refresh(); this.chip();
     return r;
   },
   useSave(save) {
@@ -52,8 +59,48 @@ const Account = {
     const settings = Save.data.settings;
     try { localStorage.setItem(Save.key, JSON.stringify(Object.assign(guest || Save.defaults(), { account: null, settings }))); } catch (e) {}
     Save.load(); Save.validate(); Save.data.account = null; Save.save();
-    this.msg = 'SIGNED OUT. THIS DEVICE IS BACK TO GUEST PROGRESS.';
-    UI.renderLobby(); Showcase.ensure(); Net.hello(); UI.renderProfile();
+    this.msg = 'SIGNED OUT. YOU ARE A GUEST NOW. SIGN IN AGAIN ANY TIME.';
+    try { localStorage.removeItem(GUEST_KEY); } catch (e) {} // the guest progress is on the device again, not kept aside any more
+    UI.renderLobby(); Showcase.ensure(); Net.hello(); UI.renderProfile(); this.renderPop();
+  },
+  /** names signed in on this device before (newest first, up to 5): tap one to fill in the name */
+  known() { try { const a = JSON.parse(localStorage.getItem(ACCTS_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 5) : []; } catch (e) { return []; } },
+  remember(user) { if (!user) return; try { localStorage.setItem(ACCTS_KEY, JSON.stringify([user].concat(this.known().filter((x) => x.toLowerCase() !== String(user).toLowerCase())).slice(0, 5))); } catch (e) {} },
+  forget(user) { try { localStorage.setItem(ACCTS_KEY, JSON.stringify(this.known().filter((x) => x !== user))); } catch (e) {} },
+  /** SWITCH ACCOUNT: sign out, then the sign-in boxes are ready for the other one */
+  switchAcct() { this.signOut(); this.msg = 'SIGNED OUT. SIGN IN TO THE OTHER ACCOUNT, OR PLAY AS A GUEST.'; this.renderPop(); setTimeout(() => { const u = $('ap-user'); if (u) u.focus(); }, 0); },
+  /* ---------- the ACCOUNT pop-up from the start screen's account button (#acct-chip) ---------- */
+  tplPop() {
+    return `<section id="acct-pop" class="overlay" hidden><div class="dialog panel ap-box"><h2>ACCOUNT</h2><div class="ap-body" id="ap-body"></div><button class="btn" id="ap-close" type="button">CLOSE</button></div></section>`;
+  },
+  chip() {
+    const b = $('acct-chip'); if (!b) return;
+    b.hidden = Portal.on; if (Portal.on) return;
+    b.innerHTML = this.token ? `<i class="ap-dot on"></i>${esc(this.user)}` : '<i class="ap-dot"></i>GUEST · SIGN IN';
+  },
+  openPop() { if (Portal.on) return; this.renderPop(true); $('acct-pop').hidden = false; },
+  renderPop(fresh) {
+    const el = $('ap-body'); if (!el || (!fresh && $('acct-pop').hidden)) { this.chip(); return; }
+    const kn = this.known();
+    el.innerHTML = this.token
+      ? `<div class="ap-me"><span class="label">SIGNED IN AS</span><b>${esc(this.user)}</b><span class="tm-note">Your progress is saved on the SCORZ server.</span></div>
+        <div class="ap-row"><button class="btn small blue" id="ap-switch" type="button">SWITCH ACCOUNT</button><button class="btn small" id="ap-out" type="button">SIGN OUT</button></div>
+        <p class="tm-note">Sign out and this device goes back to guest progress. Your account keeps everything: sign in again whenever you want.</p>`
+      : `<p class="tm-note">You are playing as a guest. Sign in to your account, or make one (just a name and a password).</p>
+        ${kn.length ? `<div class="ap-known"><span class="label">ON THIS DEVICE BEFORE</span>${kn.map((u) => `<button class="btn small" type="button" data-known="${esc(u)}">${esc(u)}</button>`).join('')}</div>` : ''}
+        <div class="ap-row"><input class="on-in" id="ap-user" maxlength="12" placeholder="NAME" autocomplete="username" spellcheck="false"><input class="on-in" id="ap-pass" type="password" maxlength="64" placeholder="PASSWORD" autocomplete="current-password"></div>
+        <div class="ap-row"><button class="btn small blue" id="ap-in" type="button">SIGN IN</button><button class="btn small" id="ap-new" type="button">CREATE ACCOUNT</button></div>
+        <p class="tm-note small">A new account takes the progress you have now. Never use your real name or a password you use anywhere else.</p>`;
+    el.insertAdjacentHTML('beforeend', `<p class="on-status" id="ap-msg">${esc(this.msg)}</p>`);
+    const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => { Sfx.init(); Sfx.click(); fn(); }); };
+    const v = (id) => ($(id) ? $(id).value : '');
+    on('ap-switch', () => this.switchAcct());
+    on('ap-out', () => this.signOut());
+    const go = async (create) => { await this.signIn(v('ap-user'), v('ap-pass'), create); this.renderPop(); };
+    on('ap-in', () => go(false)); on('ap-new', () => go(true));
+    const pw = $('ap-pass'); if (pw) pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(false); });
+    el.querySelectorAll('[data-known]').forEach((b) => b.addEventListener('click', () => { Sfx.click(); $('ap-user').value = b.dataset.known; $('ap-pass').focus(); }));
+    this.chip();
   },
   /** called on every save; the upload happens a few seconds later, once */
   changed() { if (this.token) this.pending = true; },
@@ -83,13 +130,14 @@ const Account = {
       return `<h3>ACCOUNT</h3><p class="pf-note">You are playing as a guest, and your progress stays in this browser. Make an account (just a name and a password) to keep it on the SCORZ server, play on any device and add friends.</p>
         <div class="on-row"><input class="on-in" id="ac-user" maxlength="12" placeholder="NAME" autocomplete="username" spellcheck="false"><input class="on-in" id="ac-pass" type="password" maxlength="64" placeholder="PASSWORD" autocomplete="current-password"></div>
         <div class="on-row"><button class="btn small blue" id="ac-in" type="button">SIGN IN</button><button class="btn small" id="ac-new" type="button">CREATE ACCOUNT</button></div>
+        ${this.known().length ? `<div class="ap-known"><span class="label">ON THIS DEVICE BEFORE</span>${this.known().map((u) => `<button class="btn small" type="button" data-known="${esc(u)}">${esc(u)}</button>`).join('')}</div>` : ''}
         <p class="on-status" id="ac-msg">${esc(this.msg)}</p>
         <p class="pf-note small">Never use your real name or a password you use anywhere else. Friends only ever see your profile card.</p>`;
     }
     const fr = this.friends.map((f) => `<div class="fr-row"><b>${esc(f.user)}</b><span class="label ${f.online ? 'on' : ''}">${f.online ? (f.room ? (f.playing ? 'PLAYING IN ' : 'IN ROOM ') + esc(f.room) : 'ONLINE') : 'OFFLINE'}</span>
       <button class="btn small" type="button" data-card="${esc(f.user)}">CARD</button>${f.room ? `<button class="btn small blue" type="button" data-join="${esc(f.room)}">JOIN</button>` : ''}${f.online && f.id ? `<button class="btn small" type="button" data-invite="${esc(f.id)}">INVITE</button>` : ''}<button class="btn ghost" type="button" data-remove="${esc(f.user)}">REMOVE</button></div>`).join('');
     const rq = this.requests.map((u) => `<div class="fr-row"><b>${esc(u)}</b><span class="label">WANTS TO BE FRIENDS</span><button class="btn small blue" type="button" data-accept="${esc(u)}">ACCEPT</button><button class="btn ghost" type="button" data-decline="${esc(u)}">NO THANKS</button></div>`).join('');
-    return `<h3>ACCOUNT</h3><div class="on-row"><span class="label">SIGNED IN AS</span><b class="ac-name">${esc(this.user)}</b><button class="btn small" id="ac-out" type="button">SIGN OUT</button></div>
+    return `<h3>ACCOUNT</h3><div class="on-row"><span class="label">SIGNED IN AS</span><b class="ac-name">${esc(this.user)}</b><button class="btn small" id="ac-switch" type="button">SWITCH ACCOUNT</button><button class="btn small" id="ac-out" type="button">SIGN OUT</button></div>
       <p class="pf-note">Your progress is saved on the SCORZ server.</p>
       <h3>FRIENDS</h3><div class="on-row"><input class="on-in" id="fr-name" maxlength="12" placeholder="FRIEND'S NAME" spellcheck="false"><button class="btn small" id="fr-add" type="button">ADD FRIEND</button><button class="btn ghost" id="fr-refresh" type="button">REFRESH</button></div>
       <p class="on-status" id="ac-msg">${esc(this.msg)}</p>${rq}${fr || '<p class="label">NO FRIENDS YET. ADD ONE BY THEIR SCORZ NAME.</p>'}`;
@@ -101,6 +149,8 @@ const Account = {
     on('ac-in', () => this.signIn(v('ac-user'), v('ac-pass'), false));
     on('ac-new', () => this.signIn(v('ac-user'), v('ac-pass'), true));
     on('ac-out', () => this.signOut());
+    on('ac-switch', () => { this.switchAcct(); UI.renderProfile(); setTimeout(() => { const u = $('ac-user'); if (u) u.focus(); }, 0); });
+    el.querySelectorAll('[data-known]').forEach((b) => b.addEventListener('click', () => { Sfx.click(); const u = $('ac-user'); if (u) { u.value = b.dataset.known; $('ac-pass').focus(); } }));
     on('fr-add', () => this.friendAction('add', v('fr-name')));
     on('fr-refresh', () => this.refresh());
     el.querySelectorAll('[data-accept]').forEach((b) => b.addEventListener('click', () => this.friendAction('accept', b.dataset.accept)));

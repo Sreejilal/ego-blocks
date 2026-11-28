@@ -12,16 +12,30 @@ const RankUI = {
         <section class="panel rr-top" id="rr-top"></section>
         <section class="panel rr-box"><div class="rr-road" id="rr-road"></div></section>
       </div>
-    </section>`;
+    </section>
+    <section id="rk-pick" class="overlay" hidden><div class="dialog panel rk-box"><div class="rk-head" id="rk-head"></div><div class="rk-modes" id="rk-modes"></div><button class="btn" id="rk-close" type="button">CLOSE</button></div></section>`;
   },
   bind() {
     $('ranks-back').addEventListener('click', () => { Sfx.click(); UI.show('lobby'); });
-    $('scr-ranks').addEventListener('click', (e) => { if (e.target.closest('#rr-play')) { Sfx.init(); Sfx.click(); Game.startMatch('ranked'); } });
+    $('scr-ranks').addEventListener('click', (e) => { if (e.target.closest('#rr-play')) { Sfx.init(); Sfx.click(); this.openPick(); } });
+    $('rk-close').addEventListener('click', () => { Sfx.click(); $('rk-pick').hidden = true; });
+    $('rk-modes').addEventListener('click', (e) => { const b = e.target.closest('[data-rk]'); if (!b) return; Sfx.init(); Sfx.click(); $('rk-pick').hidden = true; Game.startMatch(b.dataset.rk); });
   },
   open() {
     const got = Rank.claim(Save.data);
     if (got.length) { Save.save(); UI.toast('RANK ROAD: ' + got.map((s) => Rank.text(s)).join(', '), 'gold'); Sfx.fanfare(2); }
     UI.show('ranks');
+  },
+  /** RANKED has two modes (owner, Nov 28 2026): TEAM (your MY CLUB team plays with you) and SOLO (you with random
+      teammates). One rank for both: the same RP, the same RANK ROAD */
+  openPick() {
+    const d = Save.data, tier = tierOf(d.rp), sz = Game.sizeFor('ranked'), me = mySlot(d);
+    $('rk-head').innerHTML = `<img class="px rk-badge" src="${badgeURL(tier)}" alt=""><div><h2>RANKED</h2><span class="label">${TIER_NAMES[tier]} · ${d.rp} RP · ${sz}V${sz} · ONE RANK FOR BOTH MODES</span><span class="rk-rp">WIN +25 RP · DRAW +5 · LOSS -15</span></div>`;
+    const faces = SQUAD_KEYS.map((k) => `<i class="rk-f" data-port="${k === me ? d.style : d.squad[k] || 'ROOKIE'}"${k === me ? ' data-me="1"' : ''}></i>`).join('');
+    $('rk-modes').innerHTML = `<button class="rk-mode team" type="button" data-rk="ranked"><span class="rk-tag">YOUR CLUB</span><b>RANKED TEAM</b><span class="rk-faces">${faces}</span><span class="rk-line">Your MY CLUB team plays with you. Rank them up, sub them on, win together.</span><span class="rk-ovr">TEAM OVR <em>${teamOvr(d)}</em></span><span class="btn blue rk-go">PLAY TEAM</span></button>`
+      + `<button class="rk-mode solo" type="button" data-rk="rankedsolo"><span class="rk-tag">JUST YOU</span><b>RANKED SOLO</b><span class="rk-faces"><i class="rk-f" data-port="${d.style}" data-me="1"></i><i class="rk-q">?</i><i class="rk-q">?</i><i class="rk-q">?</i></span><span class="rk-line">You with random teammates. No team to lean on: only your own skill counts.</span><span class="rk-ovr">YOUR RATING <em>${ovrLv(d, d.style, me)}</em></span><span class="btn rk-go">PLAY SOLO</span></button>`;
+    for (const el of document.querySelectorAll('#rk-modes .rk-f')) { const id = el.dataset.port, cv = portraitCanvas(id, 40, el.dataset.me ? Object.assign(lookFor(id, d.look), { sig: true }) : (d.squadLook || {})[id] ? Object.assign(lookFor(id, d.squadLook[id]), { sig: true }) : { sig: true }); cv.className = 'px rk-f'; el.replaceWith(cv); }
+    $('rk-pick').hidden = false;
   },
   render() {
     const d = Save.data, tier = tierOf(d.rp), nx = Rank.next(d), top = RANK_ROAD[RANK_ROAD.length - 1].rp;

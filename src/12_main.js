@@ -168,8 +168,8 @@ const Game = {
     const sd = Save.data, pos0 = sd.pos === 'GK' ? 'GK' : sd.pos && sd.posFor === sd.style ? sd.pos : roleSpot(sd.style);
     const pos = story && pos0 === 'GK' ? 'ST' : pos0; // STORY: you are the striker the story is about, never in goal (owner, Nov 26 2026)
     applyBallLook(); // your ball
-    const squad = story || !['tutorial', 'freekick', 'fkkeeper'].includes(mode) ? sd0.squad : null; // MY TEAM plays every offline match (not practice)
-    this.match = new Match(mode, skill, { size, role: pos, intro, story, away, squad: squad ? Object.assign({}, squad, { looks: sd0.squadLook || {} }) : null, capNum: sd0.capNum || 10 }); // a winger's team plays wide (Match.pickSetups)
+    const squad = story || !['tutorial', 'freekick', 'fkkeeper', 'rankedsolo'].includes(mode) ? sd0.squad : null; // MY TEAM plays every offline match (not practice; RANKED SOLO: random teammates)
+    this.match = new Match(mode, skill, { size, role: pos, intro, story, away, squad: squad ? Object.assign({}, squad, { looks: sd0.squadLook || {} }) : null, capNum: sd0.capNum || 10, growth: sd0.growth || {}, autoSubs: sd0.autoSubs !== false }); // a winger's team plays wide (Match.pickSetups)
     this.lastMode = mode; this.lastStory = story; this.storyNext = null; this.ended = false;
     Replay.reset(this.match);
     World.paintCrowd(TEAM[0], TEAM[1]); World.setTier(this.match.tier);
@@ -285,6 +285,7 @@ const Game = {
     const B = d.best;
     B.goals = Math.max(B.goals, hs.goals || 0); B.assists = Math.max(B.assists, hs.assists || 0);
     B.run = res === 'win' ? B.run + 1 : 0; B.streak = Math.max(B.streak, B.run); B.peakRp = Math.max(B.peakRp, d.rp);
+    const grew = !forfeit && !idle && (!fun || story) ? Grow.award(d, m.played || {}, m.len, res, m.goalsBy) : []; // PLAYER RANKS: XP for every character of yours that played
     const pass = Pass.award(d, m, earned, hs);
     const daily = Daily.award(d, m, earned, hs);
     const st = story && !forfeit ? Story.finish(d, story, m) : null;
@@ -292,7 +293,7 @@ const Game = {
     Save.save();
     this.state = 'results'; m.paused = true;
     Input.releaseLock();
-    UI.showResults({ rankGot, res, score: m.score.slice(), human: hs, earn, emeralds, ranked: m.cfg.ranked, rpBefore, rpAfter: d.rp, modeName: m.cfg.name + (!forfeit && m.result.battle ? ' · FREE KICK BATTLE ' + m.result.battle.join('-') : ''), xp, level: levelOf(d.xp).level, levelUp: levelOf(d.xp).level > lvBefore, pass, idle, noReward: !forfeit && (fun ? 'fun' : m.result.noReward), daily, goalsDone, story: st });
+    UI.showResults({ grew, rankGot, res, score: m.score.slice(), human: hs, earn, emeralds, ranked: m.cfg.ranked, rpBefore, rpAfter: d.rp, modeName: m.cfg.name + (!forfeit && m.result.battle ? ' · FREE KICK BATTLE ' + m.result.battle.join('-') : ''), xp, level: levelOf(d.xp).level, levelUp: levelOf(d.xp).level > lvBefore, pass, idle, noReward: !forfeit && (fun ? 'fun' : m.result.noReward), daily, goalsDone, story: st });
     if (st && st.first) Cutscene.story(story, 'outro'); // STORY: what happens after (a new teammate at the end of a chapter), over the results
     if (res === 'win') Sfx.fanfare(2);
     if (res === 'win' && !idle) Portal.happy();
@@ -410,7 +411,7 @@ window.EGO = {
   Game, World, Save, AI, Match, FX, TimeCtl, UI, Touch, Input, Cam, Cine, Showcase, Reveal, Replay, Net, Friends, Tips, BallCue, PadNav, Admin, unlockAll, ROOKIE_RAMP, rookieRamp, Account, Portal, Player, TEAM, rollRarity, poolFor,
   Goals, GOALS, BP_COST, SKIN_SLOTS, Sfx, Music, MUSIC_BPM, MUSIC_VOL,
   EMOTES, FK_TYPES, fkIdeal, FK_TOL, FKHud, ShotHud, CURVE_ANGLE, CURVE_MIN, TUT_STEPS, TutHud, CODES, GIFT_CODE, codeHash, redeemCode, codeTopUp,
-  StoryUI, Cutscene, Movie, STORY_FILMS, MV_PLACES, crestCanvas, RankUI, Rank, RANK_ROAD, Market, MKT_PRICE, TeamUI, TrainUI, Drill, DRILLS, LOGIN_REWARDS, Story, STORY, STORY_EVENTS, SQUAD_SLOTS, MODE_ART, CLUBS, CLUB_IDS, sideFor, matchSides, standTop, kitClash, STYLES, STYLE_IDS, GK_IDS, botStyle, ROLES, roleFits, roleSpot, AWAKEN_STORY, ABILITIES, Sfx, FLOWS, SKINS, Daily, DAILY_CHALLENGES, PITCH: F,
+  StoryUI, Cutscene, Movie, STORY_FILMS, MV_PLACES, crestCanvas, RankUI, Rank, RANK_ROAD, Market, MKT_PRICE, Grow, GROW_MAX, cardStats, ovrLv, ENERGY_LOW, AUTO_SUB_AT, TeamUI, TrainUI, Drill, DRILLS, LOGIN_REWARDS, Story, STORY, STORY_EVENTS, SQUAD_SLOTS, MODE_ART, CLUBS, CLUB_IDS, sideFor, matchSides, standTop, kitClash, STYLES, STYLE_IDS, GK_IDS, botStyle, ROLES, roleFits, roleSpot, AWAKEN_STORY, ABILITIES, Sfx, FLOWS, SKINS, Daily, DAILY_CHALLENGES, PITCH: F,
   /** run a full bot-vs-bot match off-screen and report what happened */
   /** teamD: [home skill, away skill] to pit two levels against each other, e.g. [0.2, 0.95] for Wood vs Obsidian */
   simulate(mode = 'quick', d = 0.5, seconds = 240, size = 0, teamD = null) {

@@ -61,6 +61,10 @@ const POSES = {
 /** a style's pose at time t, every joint filled in */
 function poseFor(styleId, t) { return Object.assign({}, POSE_REST, (POSES[styleId] || POSES.ROOKIE)(t)); }
 
+/* TEAM VIEW (owner, Nov 28 2026: "it should be clickable to view the entire team, then exit from that"): your five
+   starters in 3D, the captain at the front of a V, each in their own pose, with name plates over their heads (#tv-tags) */
+const TV_SPOTS = [[0, 0], [-1.55, 0.75], [1.55, 0.75], [-3.0, 1.6], [3.0, 1.6], [0, 2.2]]; // captain first, then the rest of the team
+const TV_FOV = 30;
 const Showcase = {
   p: null, key: '', hidePlayer: false, on: false, t: 0, turn: SHOW_FACE, turnTo: SHOW_FACE, drag: null, dragX: 0, rect: null, stageId: 'lob-stage', mode: 'lobby', spec: null, j: { i: 0, t: 0 }, sparkT: 0, css: '', loops: 0, pz: { on: false, t: 0, w: 0 },
   init() {
@@ -151,6 +155,7 @@ const Showcase = {
     return { dur: up + down, v0: SHOW_G * up };
   },
   update(dt) {
+    if (this.team) { this.teamTick(dt); return; }
     if (!this.on || !this.p) return;
     this.t += dt;
     if (this.spec && this.spec.celebrate) this.celebrate(dt); else if (this.mode !== 'lobby') this.idle(dt); else this.animate(dt);
@@ -248,6 +253,57 @@ const Showcase = {
       const ang = Math.random() * TAU, r = rand(0.6, 1.25);
       FX.glow.spawn(Math.cos(ang) * r, 0.1, Math.sin(ang) * r, 0, rand(0.5, 1.1), 0, rand(0.06, 0.12), rand(1.2, 2.2), col(p.aura), -0.02, 0.2, 0);
     }
+  },
+  /** TEAM VIEW: specs [{ style, look, number, gk, flow, name, captain }] in TV_SPOTS order (the captain first) */
+  teamOpen(specs) {
+    this.teamClose();
+    const d = Save.data, side = sideFor(d.club);
+    this.team = { t: 0, yaw: 0, list: specs.slice(0, TV_SPOTS.length).map((s, i) => {
+      let h = 3; for (const c of s.style) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      const p = new Player({ scene: World.scene, ball: { owner: null } }, { team: 0, role: s.gk ? 'GK' : 'ST', human: !!s.captain, style: s.style, flow: s.flow || null, look: s.look || {}, side, number: s.number, name: s.name || STYLES[s.style].name, skin: s.captain ? SKIN_TONES[d.tone] || SKIN_TONES[1] : SKIN_TONES[h % 5] });
+      p.P.root.visible = p.blob.visible = true;
+      return { p, s, x: TV_SPOTS[i][0], z: TV_SPOTS[i][1] };
+    }) };
+    if (this.p) this.p.P.root.visible = this.p.blob.visible = false;
+    this.group.visible = true; this.ball.visible = false; this.group.position.set(0, 0, 0);
+  },
+  teamClose() {
+    if (!this.team) return;
+    for (const e of this.team.list) e.p.dispose();
+    this.team = null; this.rect = null; this.ball.visible = true;
+    if (this.p) this.p.P.root.visible = this.p.blob.visible = this.on && !this.hidePlayer;
+    World.camera.clearViewOffset(); World.resize();
+  },
+  /** each starter in their pose, a slow camera drift (drag on the screen turns it a little), plates over the heads */
+  teamTick(dt) {
+    const T = this.team; T.t += dt;
+    for (const e of T.list) {
+      const p = e.p, P = p.P, q = poseFor(p.styleId, T.t + e.x * 0.7), yaw = Math.PI - e.x * 0.08;
+      q.by += Math.sin(T.t * 2.1 + e.x) * 0.012;
+      P.root.position.set(e.x, 0, e.z); P.root.rotation.y = yaw;
+      P.body.position.y = q.by; P.body.rotation.set(q.bx, 0, q.bz);
+      P.legL.rotation.set(q.lL, 0, q.lLz); P.legR.rotation.set(q.lR, 0, q.lRz);
+      P.armL.rotation.set(q.aL, 0, q.aLz); P.armR.rotation.set(q.aR, 0, q.aRz);
+      P.headP.rotation.set(q.hx, q.hy, 0); P.eyes.visible = !!p.flowId;
+      p.blob.position.set(e.x, 0.025, e.z); p.blob.scale.set(1, 1, 1);
+      if (p.flowId && FLOWS[p.flowId] && e.s.captain) FX.flow(p, p.flowId, dt * 0.6);
+    }
+    const lead = T.list[0];
+    if (lead) { this.ring.position.set(lead.x, 0.012, lead.z); this.ring.rotation.y += dt * 0.6; }
+    const cam = World.camera, W = window.innerWidth || 800, H = window.innerHeight || 600, asp = W / H;
+    const hw = Math.atan(Math.tan(TV_FOV * Math.PI / 360) * asp), D = clamp(Math.max(4.3 / Math.tan(hw), 1.9 / Math.tan(TV_FOV * Math.PI / 360)) * (asp > 1.9 ? 1.1 : 1), 6, 30);
+    T.yaw = damp(T.yaw, clamp(this.turnTo - SHOW_FACE_LOCKER, -0.5, 0.5), 4, dt);
+    const a = Math.PI + Math.sin(T.t * 0.18) * 0.07 + T.yaw, zc = 0.9;
+    cam.clearViewOffset(); cam.fov = TV_FOV;
+    cam.position.set(Math.sin(a) * D, 1.75 + Math.sin(T.t * 0.3) * 0.04, zc + Math.cos(a) * D);
+    cam.lookAt(0, asp < 1 ? 1.25 : asp > 1.9 ? 1.5 : 1.15, zc); // a wide, short screen: aim higher so the name plates clear the title
+    cam.updateProjectionMatrix();
+    const tags = $('tv-tags');
+    if (tags) T.list.forEach((e, i) => {
+      const el = tags.children[i]; if (!el) return;
+      e.p.P.headP.getWorldPosition(_v1); _v1.y += 0.75; _v1.project(cam);
+      el.style.left = ((_v1.x + 1) / 2 * 100).toFixed(2) + '%'; el.style.top = ((1 - _v1.y) / 2 * 100).toFixed(2) + '%';
+    });
   },
   /** fit the player into the stage box: distance from its height, then a lens shift onto its centre */
   frame() {

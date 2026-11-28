@@ -11,7 +11,7 @@ const UI = {
   init() {
     const app = $('app');
     // player labels sit under the touch buttons and the menus; the scoreboard and flash sit over everything
-    app.innerHTML = this.tplLobby() + this.tplSpins() + this.tplLocker() + this.tplHowto() + this.tplProfile() + this.tplPass() + this.tplGoals() + Net.tpl() + this.tplDaily() + this.tplModes() + StoryUI.tpl() + TeamUI.tpl() + TrainUI.tpl() + RankUI.tpl() + '<section id="friend-card" class="overlay" hidden><div class="dialog panel fc"><div class="fc-body"></div><button class="btn" id="fc-close" type="button">CLOSE</button></div></section>' + this.tplHud() + '<div id="labels"></div>' + this.tplCutin() + this.tplAwake() + this.tplIntro() + this.tplPause() + this.tplResults() + '<div id="scoreboard" class="panel" hidden></div><div id="outro" hidden><i class="ot-lines"></i><b id="ot-big"></b><span id="ot-sub"></span><span id="ot-star"></span><span class="ot-skip" id="ot-skip">SHOOT TO SKIP</span></div><div id="flash"></div>' + Net.chatPopTpl() + Net.invitePopTpl() + this.tplEmotes() + Admin.tpl();
+    app.innerHTML = this.tplLobby() + this.tplSpins() + this.tplLocker() + this.tplHowto() + this.tplProfile() + this.tplPass() + this.tplGoals() + Net.tpl() + this.tplDaily() + this.tplModes() + StoryUI.tpl() + TeamUI.tpl() + TrainUI.tpl() + RankUI.tpl() + Account.tplPop() + '<section id="friend-card" class="overlay" hidden><div class="dialog panel fc"><div class="fc-body"></div><button class="btn" id="fc-close" type="button">CLOSE</button></div></section>' + this.tplHud() + '<div id="labels"></div>' + this.tplCutin() + this.tplAwake() + this.tplIntro() + this.tplPause() + this.tplResults() + '<div id="scoreboard" class="panel" hidden></div><div id="outro" hidden><i class="ot-lines"></i><b id="ot-big"></b><span id="ot-sub"></span><span id="ot-star"></span><span class="ot-skip" id="ot-skip">SHOOT TO SKIP</span></div><div id="flash"></div>' + Net.chatPopTpl() + Net.invitePopTpl() + this.tplEmotes() + Admin.tpl();
     $('labels').style.pointerEvents = 'none'; $('scoreboard').style.pointerEvents = 'none'; $('outro').style.pointerEvents = 'none';
     for (let i = 0; i < 14; i++) { const d = document.createElement('div'); d.className = 'flabel'; d.hidden = true; $('labels').appendChild(d); this.labels.push({ el: d, p: null, t: 0, text: '', color: '' }); }
     this.ntags = []; for (let i = 0; i < 8; i++) { const d = document.createElement('div'); d.className = 'ntag'; d.hidden = true; $('labels').appendChild(d); this.ntags.push(d); } // online: a friend's name above their head
@@ -39,6 +39,7 @@ const UI = {
       <div class="topbar">
         <div class="left"><span class="chip">SEASON 1 &middot; VOXEL CUP</span><button class="btn small pass" id="go-tut" type="button" hidden><span><span class="tut-long">NEW? PLAY THE </span>TUTORIAL</span></button></div>
         <div class="right">
+          <button class="iconbtn acct" id="acct-chip" type="button" hidden></button>
           <button class="iconbtn cg-acct" id="cg-acct" type="button" hidden>LOG IN</button>
           <span class="emer" title="Emeralds"><img class="px" id="lob-em-ico" alt=""><span id="lob-em">0</span></span>
           <button class="iconbtn" id="btn-fs" type="button" hidden>FULLSCREEN</button>
@@ -637,7 +638,9 @@ const UI = {
   bind() {
     this.bindSounds();
     const click = (id, fn) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.click(); fn(); });
-    click('go-ranked', () => Game.startMatch('ranked'));
+    click('go-ranked', () => RankUI.openPick()); // two modes: RANKED TEAM and RANKED SOLO
+    click('acct-chip', () => Account.openPop());
+    click('ap-close', () => { $('acct-pop').hidden = true; });
     click('go-quick', () => Game.startMatch('quick'));
     click('go-lawless', () => Game.startMatch('lawless'));
     click('go-modes', () => this.openModes());
@@ -795,7 +798,8 @@ const UI = {
     $('btn-gfx').textContent = 'GRAPHICS: ' + d.settings.quality.toUpperCase();
     const sz = Game.sizeFor('ranked'), qs = Game.sizeFor('quick'); // a new player's first matches are smaller, and the buttons say so
     $('quick-sub').textContent = 'QUICK MATCH · ' + qs + 'V' + qs;
-    $('rank-sub').textContent = TIER_NAMES[tier] + ' · ' + sz + 'V' + sz;
+    $('rank-sub').textContent = TIER_NAMES[tier] + ' · ' + sz + 'V' + sz; // (TEAM or SOLO is picked on the next screen: a longer line here wraps and pushes the menu down)
+    Account.chip();
     $('locker-sub').textContent = STYLES[d.style].name + (d.flow ? ' · ' + FLOWS[d.flow].name : '');
     $('bp-n').textContent = d.bp; // blueprints: earned on this screen's GOALS, spent in the Locker
     Daily.sync(d); $('go-daily').classList.toggle('ready', Daily.giftReady(d));
@@ -1190,7 +1194,8 @@ const UI = {
       $('r-rank').hidden = false;
     } else { $('r-rank').hidden = true; }
     const lv = levelOf(Save.data.xp);
-    $('r-xp').innerHTML = `<span class="label">${r.levelUp ? '<b class="lvup">LEVEL UP!</b> ' : ''}LEVEL ${lv.level} · +${r.xp || 0} XP</span><div class="xpbar"><i style="width:${(lv.into / lv.need * 100).toFixed(1)}%"></i></div>`;
+    $('r-xp').innerHTML = `<span class="label">${r.levelUp ? '<b class="lvup">LEVEL UP!</b> ' : ''}LEVEL ${lv.level} · +${r.xp || 0} XP</span><div class="xpbar"><i style="width:${(lv.into / lv.need * 100).toFixed(1)}%"></i></div>`
+      + (r.grew && r.grew.length ? `<div class="gr-res">${r.grew.slice(0, 6).map((g) => `<span class="${g.ready ? 'st-got' : 'label'}">${esc(STYLES[g.id].name)} +${g.xp} PLAYER XP${g.ready ? ' · RANK UP READY IN MY CLUB' : ''}</span>`).join('')}</div>` : ''); // PLAYER RANKS
     const P = r.pass || { xp: 0, challenges: [], tiers: [] }, pd = Save.data.pass;
     $('r-pass').innerHTML = `<span class="label">GAME PASS · TIER ${Pass.tier(Save.data)} / ${PASS_TIERS} · +${P.xp} XP${P.xp ? '' : (r.res === 'forfeit' || r.idle ? '' : ' (DO SOMETHING ON THE BALL TO EARN PASS XP)')}</span><div class="xpbar pass"><i style="width:${(pd.xp % PASS_TIER_XP) / PASS_TIER_XP * 100}%"></i></div>`
       + P.challenges.map((c) => `<span class="label pl-ch">CHALLENGE DONE: ${esc(c)}</span>`).join('') + P.tiers.map((t) => `<span class="label pl-tier">${esc(t)}</span>`).join('');

@@ -35,7 +35,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.screenshot({ path: __dirname + '/shots/u8_howto.png' });
   await page.click('#howto-back'); await sleep(200);
   // results: ranked match forced to end with a win
-  await page.click('#go-ranked'); await sleep(300);
+  await page.click('#go-ranked'); await sleep(200); await page.click('#rk-modes [data-rk="ranked"]'); await sleep(300); // RANKED TEAM
   await page.evaluate(() => { const G = EGO.Game; G.manual = true; const m = G.match; G.stepManual(170, false); m.score = [2, 1]; m.human.stats.goals = 2; m.human.stats.assists = 1; m.clock = 0.2; G.stepManual(30, false); });
   await page.evaluate(() => EGO.Game.stepManual(240, true));
   await sleep(300);

@@ -13,14 +13,14 @@ process.on('unhandledRejection', (e) => { console.log(results.join('\n')); conso
   const d = G.Save.defaults(); d.emeralds = 20000; d.styles.push('ROGUE', 'BASTION');
   const l1 = G.Market.list(d, '2026-11-27'), l1b = G.Market.list(d, '2026-11-27'), l2 = G.Market.list(d, '2026-11-28');
   check('a list of characters you do not have yet (never story characters), the same all day, a new one tomorrow', l1.length === 6 && l1.every((o) => !d.styles.includes(o.id) && !G.STYLES[o.id].story && o.price === G.MKT_PRICE[G.STYLES[o.id].rarity]) && l1.map((o) => o.id).join() === l1b.map((o) => o.id).join() && l1.map((o) => o.id).join() !== l2.map((o) => o.id).join(), l1.map((o) => o.id + ':' + o.price));
-  const want = l1[0].id, em0 = d.emeralds;
+  const today = G.Market.list(d), want = today[0].id, em0 = d.emeralds; // buying uses today's list (whatever day the test runs)
   const b = G.Market.buy(d, want);
-  check('buying one: it is yours for good, the emeralds are paid, it leaves the list', b === true && d.styles.includes(want) && d.emeralds === em0 - l1[0].price && !G.Market.list(d, '2026-11-27').some((o) => o.id === want), { b, paid: em0 - d.emeralds });
+  check('buying one: it is yours for good, the emeralds are paid, it leaves the list', b === true && d.styles.includes(want) && d.emeralds === em0 - today[0].price && !G.Market.list(d).some((o) => o.id === want), { b, paid: em0 - d.emeralds });
   const em1 = d.emeralds; d.squad = { DEF: 'BASTION', bench: [] };
-  const s = G.Market.sell(d, 'BASTION'), back = G.Market.list(d, '2026-11-27').find((o) => o.id === 'BASTION');
+  const s = G.Market.sell(d, 'BASTION'), back = G.Market.list(d).find((o) => o.id === 'BASTION');
   check('selling one pays half its price, takes it off your team, and puts it back on the market priced up', s === true && !d.styles.includes('BASTION') && d.emeralds === em1 + G.MKT_PRICE.Epic * 0.5 && !d.squad.DEF && back && back.mine && back.price === Math.round(G.MKT_PRICE.Epic * G.MKT_UP / 10) * 10, { s, back });
   G.Market.buy(d, 'BASTION'); G.Market.sell(d, 'BASTION');
-  const again = G.Market.list(d, '2026-11-27').find((o) => o.id === 'BASTION');
+  const again = G.Market.list(d).find((o) => o.id === 'BASTION');
   check('sell the same one again and its price goes up again', again && again.price > back.price, { first: back.price, now: again && again.price });
   check('story characters and your captain cannot be sold', G.Market.sell(d, 'ROGUE') !== true && G.Market.sell(d, d.style) !== true && d.styles.includes('ROGUE'));
   const poor = G.Save.defaults(); poor.emeralds = 10; const pl = G.Market.list(poor);
@@ -29,7 +29,7 @@ process.on('unhandledRejection', (e) => { console.log(results.join('\n')); conso
   // ---- on screen ----
   const { browser, page, logs } = await open({ wait: 1500 });
   page.setDefaultTimeout(60000);
-  await page.evaluate(() => { const d = EGO.Save.data; d.emeralds = 5000; for (const k of ['RAILGUN', 'BASTION', 'THUNDER', 'ZENITH']) if (!d.styles.includes(k)) d.styles.push(k); d.squad = { DEF: 'RAILGUN', MID: 'ZENITH', bench: ['THUNDER'] }; EGO.Save.save(); EGO.UI.show('lobby'); });
+  await page.evaluate(() => { const d = EGO.Save.data; d.emeralds = 30000; for (const k of ['RAILGUN', 'BASTION', 'THUNDER', 'ZENITH']) if (!d.styles.includes(k)) d.styles.push(k); d.squad = { DEF: 'RAILGUN', MID: 'ZENITH', bench: ['THUNDER'] }; EGO.Save.save(); EGO.UI.show('lobby'); });
   await page.evaluate(() => document.getElementById('go-team').click());
   const sq = await page.evaluate(() => ({ cur: EGO.UI.cur, tab: EGO.TeamUI.tab, stage: EGO.Showcase.stageId, style: EGO.Showcase.p && EGO.Showcase.p.styleId, cap: document.getElementById('cl-capinfo').textContent, cards: document.querySelectorAll('#tm-pitch .fc-card').length }));
   check('MY CLUB opens on SQUAD: your captain in 3D with name, rating and moves, the team on the pitch beside', sq.cur === 'team' && sq.tab === 'squad' && sq.stage === 'cl-fit-squad' && !!sq.style && /CAPTAIN/.test(sq.cap) && /CUSTOMISE/.test(sq.cap) && sq.cards === 5, sq);
@@ -45,7 +45,7 @@ process.on('unhandledRejection', (e) => { console.log(results.join('\n')); conso
   const half = await page.evaluate((id) => ({ owned: EGO.Save.data.styles.includes(id), btn: document.querySelector(`[data-mk="buy:${id}"]`).textContent }), id);
   await page.click(`[data-mk="buy:${id}"]`);
   const done = await page.evaluate((id) => ({ owned: EGO.Save.data.styles.includes(id), em: EGO.Save.data.emeralds }), id);
-  check('BUY needs a second tap to be sure, then the player is yours', !half.owned && /TAP AGAIN/.test(half.btn) && done.owned && done.em < 5000, { half, done });
+  check('BUY needs a second tap to be sure, then the player is yours', !half.owned && /TAP AGAIN/.test(half.btn) && done.owned && done.em < 30000, { half, done });
   await page.click('[data-mk="sell:RAILGUN"]'); await page.click('[data-mk="sell:RAILGUN"]');
   const sold = await page.evaluate(() => ({ owned: EGO.Save.data.styles.includes('RAILGUN'), def: EGO.Save.data.squad.DEF || null, listed: [...document.querySelectorAll('#mk-buy .mk-row')].some((r) => /RAILGUN/.test(r.textContent) && /PRICE UP/.test(r.textContent)) }));
   check('SELL (two taps): gone from your club and your team, and back on the market priced up', !sold.owned && sold.def === null && sold.listed, sold);

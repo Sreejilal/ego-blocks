@@ -62,14 +62,15 @@ const api = (p, body, token) => fetch(BASE + '/api/' + p, { method: body ? 'POST
   // in the browser: a guest makes an account, another device signs in and gets the progress
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const logs = [];
-  const mk = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); p.on('pageerror', (e) => logs.push(e.message)); await p.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' })); await p.goto(BASE + '/'); await sleep(2500); return p; };
+  const mk = async () => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); p.setDefaultTimeout(120000); p.on('pageerror', (e) => logs.push(e.message)); await p.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '', contentType: 'text/css' })); await p.goto(BASE + '/', { timeout: 120000 }); await p.waitForFunction(() => window.EGO && EGO.UI.cur === 'lobby', null, { timeout: 120000 }); await sleep(1500); return p; }; // (a slow PC: wait for the game, not a fixed time)
+  const signedIn = (P) => P.waitForFunction(() => /ACCOUNT MADE|WELCOME BACK/.test(EGO.Account.msg) && (EGO.UI.cur !== 'profile' || /SIGNED IN AS/.test(document.getElementById('pf-acc').textContent)), null, { timeout: 60000 }).catch(() => {});
   const P1 = await mk();
   await P1.evaluate(() => { EGO.Save.data.emeralds = 1234; EGO.Save.data.xp = 777; EGO.Save.save(); });
   await P1.click('#go-profile'); await sleep(300);
   const guest = await P1.evaluate(() => document.getElementById('pf-acc').textContent);
   check('guests play straight away and see the account option', /playing as a guest/i.test(guest) && /CREATE ACCOUNT/.test(guest));
   await P1.fill('#ac-user', 'cat5'); await P1.fill('#ac-pass', 'meowmeow');
-  await P1.click('#ac-new'); await sleep(1500);
+  await P1.click('#ac-new'); await signedIn(P1); await sleep(500);
   const signed = await P1.evaluate(() => ({ user: EGO.Account.user, panel: document.getElementById('pf-acc').textContent, name: EGO.Save.data.name }));
   check('creating an account in the game signs you in', signed.user === 'CAT5' && /SIGNED IN AS/.test(signed.panel) && signed.name === 'CAT5', signed);
   const up = await api('login', { user: 'cat5', pass: 'meowmeow' }).then((r) => api('me', null, r.token));
@@ -77,7 +78,7 @@ const api = (p, body, token) => fetch(BASE + '/api/' + p, { method: body ? 'POST
   await P1.evaluate(() => { EGO.Save.data.emeralds = 1500; EGO.Save.save(); EGO.Account.upload(); }); await sleep(800);
   const P2 = await mk();
   await P2.click('#go-profile'); await sleep(300);
-  await P2.fill('#ac-user', 'CAT5'); await P2.fill('#ac-pass', 'meowmeow'); await P2.click('#ac-in'); await sleep(1500);
+  await P2.fill('#ac-user', 'CAT5'); await P2.fill('#ac-pass', 'meowmeow'); await P2.click('#ac-in'); await signedIn(P2); await sleep(500);
   const p2 = await P2.evaluate(() => ({ em: EGO.Save.data.emeralds, xp: EGO.Save.data.xp, user: EGO.Account.user }));
   check('signing in on another device brings your progress', p2.user === 'CAT5' && p2.em === 1500 && p2.xp === 777, p2);
   // friends in the game
@@ -96,10 +97,15 @@ const api = (p, body, token) => fetch(BASE + '/api/' + p, { method: body ? 'POST
   await P2.click('#on-create'); await sleep(800);
   const roomName = await P2.evaluate(() => EGO.Net.room && EGO.Net.room.players[0].name);
   check('online rooms use your account name', roomName === 'CAT5', roomName);
-  // sign out: back to the guest progress on this device
+  // sign out (owner, Nov 28 2026: "when I switch it still keeps my account"): the new account took the guest progress, so
+  // signing out leaves a fresh guest on this device; signing back in brings the account's progress back
   await P1.click('#ac-out'); await sleep(500);
-  const out1 = await P1.evaluate(() => ({ user: EGO.Account.user, em: EGO.Save.data.emeralds }));
-  check('signing out goes back to the guest progress on this device', out1.user === null && out1.em === 1234, out1);
+  const out1 = await P1.evaluate(() => ({ user: EGO.Account.user, em: EGO.Save.data.emeralds, fresh: EGO.Save.defaults().emeralds, chip: document.getElementById('acct-chip').textContent }));
+  check('signing out leaves your account: a fresh guest on this device, not a copy of the account', out1.user === null && out1.em === out1.fresh && /GUEST/.test(out1.chip), out1);
+  await P1.evaluate(() => EGO.Account.openPop());
+  await P1.click('#ap-body [data-known]'); await P1.fill('#ap-pass', 'meowmeow'); await P1.click('#ap-in'); await signedIn(P1); await sleep(500);
+  const in2 = await P1.evaluate(() => ({ user: EGO.Account.user, em: EGO.Save.data.emeralds, chip: document.getElementById('acct-chip').textContent }));
+  check('and back in whenever you want (from the start screen ACCOUNT button, your name remembered): your progress is back', /^cat5$/i.test(in2.user) && in2.em === 1234 && /cat5/i.test(in2.chip), in2);
   await P2.screenshot({ path: __dirname + '/shots/ac2_room.png' });
   check('no page errors', logs.length === 0, logs.slice(0, 4));
   check('no server errors', !/Error/.test(out), out.split('\n').slice(1, 5));
@@ -107,4 +113,4 @@ const api = (p, body, token) => fetch(BASE + '/api/' + p, { method: body ? 'POST
   fs.rmSync(DATA, { recursive: true, force: true });
   console.log(results.join('\n'));
   process.exitCode = results.some((r) => r.startsWith('FAIL')) ? 1 : 0;
-})().catch((e) => { console.log(results.join('\n')); console.error(e.message.split('\n')[0]); if (srv) srv.kill(); process.exit(1); });
+})().catch((e) => { console.log(results.join('\n')); console.log('SRV OUT', out.slice(-3000)); console.error(e.message.split('\n')[0]); if (srv) srv.kill(); process.exit(1); });

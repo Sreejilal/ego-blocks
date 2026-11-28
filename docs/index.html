@@ -617,90 +617,114 @@ body.mv-hit2 canvas#gl { filter: grayscale(1) contrast(3.2) brightness(1.25); }
 @media (max-height: 460px) { .cs { --bar: 22px; } .cs-face { width: 58px; height: 58px; left: 10px; top: 10px; } .cs-box { min-height: 80px; padding: 10px 16px 22px 80px; bottom: 10px; gap: 4px; } .cs-name { font-size: 22px; } .cs-text { font-size: 17px; min-height: 2.3em; } .cs-join { padding: 8px 14px 10px; } .cs-jface canvas { width: 64px; height: 64px; } .cs-join b { font-size: 32px; } .cs-place { padding: 6px 12px 8px 10px; } .vs-side { padding: 14px 8px; } .vs-goal { margin-bottom: 12px; font-size: 11px; } }
 @media (max-width: 560px) { .cs-face { width: 64px; height: 64px; } .cs-box { min-height: 150px; padding-left: 88px; } .cs-vs { grid-template-columns: 1fr; grid-template-rows: auto; align-content: center; gap: 4px; } .vs-x { justify-self: center; padding: 0; } .vs-side b { font-size: 40px; } .vs-goal { margin: 12px auto 0; } }
 @media (prefers-reduced-motion: reduce) { .cs-face.in, .cs-title.go b, .cs-join.go, .cs-bar.t, .cs-bar.b, .cs-place.go, .cs-vs.go .vs-side.l, .cs-vs.go .vs-side.r, .cs-vs.go .vs-x, .cs-vs.go .vs-goal { animation: none; } }
-/* MY TEAM: player cards (rating, spot, face, name in the rarity colour) on a pitch, the bench, SUBS in the pause menu */
+/* MY TEAM / MY CLUB (Nov 28 2026, owner: "the card designs are way too basic", "the team selector design is so bad"):
+   player cards are pixel-cornered foils in their rarity colours (blue, purple, gold, red, a prism for Generational; grey
+   for a ROOKIE filling an empty spot) with the rating, position, a big portrait, a name plate, their PLAYER RANK and, on
+   bigger cards, four numbers. Sizes come from --w (the card's width); everything inside is in em of it */
 .menu .meta-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .btn.tm { background: linear-gradient(90deg, #14506b, #1d7a9e); box-shadow: inset 0 -6px 0 #0a3346, inset 0 var(--px) 0 rgba(255,255,255,.22), 4px 4px 0 rgba(0,0,0,.45); }
 .btn.tm .sub { color: #c4ecff; }
+.r-Rare { --c1: #78bfff; --c2: #1a4a9a; --c3: #0b1d42; }
+.r-Epic { --c1: #d394ff; --c2: #52209a; --c3: #1d0b38; }
+.r-Legendary { --c1: #ffe489; --c2: #a8680f; --c3: #3a2306; }
+.r-Mythic { --c1: #ff8995; --c2: #96172b; --c3: #33060f; }
+.r-Generational { --c1: #ffffff; --c2: #6150d8; --c3: #140e33; }
+.r-none { --c1: #b8bdd2; --c2: #424760; --c3: #171a28; }
+.fc-card { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: block; flex: none; --w: 96px; --n: calc(var(--w) * .065);
+  width: var(--w); height: calc(var(--w) * 1.42); font-size: calc(var(--w) * .104); color: #fff; overflow: hidden;
+  clip-path: polygon(0 var(--n), var(--n) var(--n), var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)));
+  background: repeating-linear-gradient(135deg, rgba(255,255,255,.1) 0 .3em, transparent .3em .9em), radial-gradient(120% 70% at 50% 32%, var(--c1, #8a90a8) 0%, var(--c2, #33374a) 58%, var(--c3, #10121c) 100%);
+  box-shadow: inset 0 0 0 .2em rgba(255,255,255,.42), inset 0 0 0 .4em rgba(0,0,0,.3); transition: transform .12s, filter .12s; }
+.fc-card.st { height: calc(var(--w) * 1.62); }
+.fc-card.empty { background: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 .5em, transparent .5em 1em), #10121f; box-shadow: inset 0 0 0 .2em #3a3f5a; }
+.fc-card.r-Generational { background: repeating-linear-gradient(135deg, rgba(255,255,255,.12) 0 .3em, transparent .3em .9em), radial-gradient(90% 55% at 50% 32%, rgba(255,255,255,.85), transparent 70%), conic-gradient(from 200deg at 50% 40%, #ff5f7a, #ffcb3d, #3fe39a, #4aa8ff, #b65cff, #ff5f7a); }
+.fc-card.r-Generational::after, .fc-card.r-Legendary::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.5) 48%, transparent 58%); background-size: 260% 100%; background-position: 100% 0; }
+.fc-card.r-Generational::after { animation: pcSheen 5s linear infinite; }
+@keyframes pcSheen { from { background-position: 100% 0; } to { background-position: -160% 0; } }
+.pc-tl { position: absolute; left: .55em; top: .7em; display: grid; justify-items: center; gap: .15em; z-index: 2; }
+.fc-ovr { font-family: var(--font-display); font-weight: 400; font-size: 3.1em; line-height: .78; color: #fff; text-shadow: .07em .07em 0 rgba(0,0,0,.6); }
+.fc-ovr.out { color: #ffb3ba; }
+.fc-pos { font-family: var(--font-label); font-size: .8em; letter-spacing: .06em; color: #fff; padding: .1em .3em; background: rgba(0,0,0,.45); }
+.fc-num { position: absolute; right: .6em; top: .65em; z-index: 2; font-family: var(--font-display); font-size: 1.9em; line-height: .8; color: rgba(255,255,255,.92); text-shadow: .08em .08em 0 rgba(0,0,0,.6); }
+.pc-c { position: absolute; right: .55em; top: 2.6em; z-index: 2; padding: .1em .32em; font-family: var(--font-label); font-size: .8em; font-weight: 700; color: var(--ink); background: var(--gold); box-shadow: .12em .12em 0 rgba(0,0,0,.5); }
+.fc-card .fc-face { position: absolute; left: 57%; top: 9%; width: 62%; height: auto; aspect-ratio: 1; transform: translateX(-50%); image-rendering: pixelated; z-index: 1; filter: drop-shadow(0 .3em 0 rgba(0,0,0,.35)); }
+.fc-card.st .fc-face { width: 54%; top: 7%; left: 58%; }
+.pc-plate { position: absolute; left: 0; right: 0; bottom: 0; height: 33%; z-index: 2; display: grid; align-content: end; justify-items: center; gap: .2em; padding: 0 .45em .75em; background: linear-gradient(180deg, transparent, rgba(4,4,12,.62) 35%, rgba(4,4,12,.94)); }
+.fc-card.st .pc-plate { bottom: 21%; height: 24%; padding-bottom: .35em; background: linear-gradient(180deg, transparent, rgba(4,4,12,.7) 45%); }
+.fc-name { display: block; max-width: 100%; font-family: var(--font-display); font-weight: 400; font-size: 1.65em; line-height: .9; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-lv { font-family: var(--font-label); font-size: .72em; letter-spacing: .06em; color: var(--gold); }
+.pc-stats { position: absolute; left: 0; right: 0; bottom: 0; height: 21%; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 0 .35em .2em; background: rgba(4,4,12,.9); box-shadow: inset 0 .15em 0 rgba(255,255,255,.25); }
+.pc-stats i { font-style: normal; display: grid; justify-items: center; font-family: var(--font-label); font-size: .58em; letter-spacing: .02em; color: #b9bedf; }
+.pc-stats em { font-style: normal; font-family: var(--font-display); font-size: 2.35em; line-height: .9; color: #fff; }
+.pc-en { position: absolute; left: .8em; right: .8em; bottom: .4em; height: .5em; z-index: 3; background: rgba(0,0,0,.7); box-shadow: 0 0 0 .1em rgba(255,255,255,.3); }
+.pc-en i { display: block; height: 100%; background: #2ee38f; }
+.pc-en.low i { background: #ffb02e; }
+.fc-tag { position: absolute; right: .5em; top: 2.7em; z-index: 3; padding: .15em .35em; font-family: var(--font-label); font-size: .7em; letter-spacing: .04em; color: var(--gold); background: rgba(0,0,0,.7); }
+.fc-card.me .fc-tag { top: 4.4em; }
+.pc-up { position: absolute; left: -4%; right: -4%; top: 44%; z-index: 4; padding: .2em 0; text-align: center; font-family: var(--font-label); font-size: .78em; font-weight: 700; letter-spacing: .06em; color: var(--ink); background: var(--gold); transform: rotate(-7deg); box-shadow: 0 .2em 0 rgba(0,0,0,.45); }
+.fc-card.me { box-shadow: inset 0 0 0 .3em var(--gold), inset 0 0 1.2em rgba(255,203,61,.55); }
+.fc-card.sel { box-shadow: inset 0 0 0 .3em #fff, inset 0 0 1.6em rgba(255,255,255,.7); filter: brightness(1.1); }
+.fc-card.drop { box-shadow: inset 0 0 0 .35em #2ee38f, inset 0 0 1.6em #2ee38f; }
+.fc-card.dim { opacity: .38; filter: grayscale(.6); }
+.fc-card.dragging { opacity: .3; }
+.fc-card.pc-flash { animation: pcFlash .9s ease-out; }
+@keyframes pcFlash { 0% { filter: brightness(2.4); transform: scale(1.12); } 100% { filter: none; transform: none; } }
+.fc-card.tm-ghost, .fc-card.tm-ghost * { pointer-events: none !important; }
+.fc-card.tm-ghost { position: fixed !important; z-index: 1000; --w: 92px; transform: translate(-50%, -50%) rotate(-5deg) scale(1.08) !important; opacity: .94; }
+.fc-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; clip-path: none; }
+.fc-card:active { transform: translateY(2px); }
+@media (hover: hover) { .fc-card:hover { filter: brightness(1.14); } }
+@media (prefers-reduced-motion: reduce) { .fc-card.r-Generational::after, .fc-card.pc-flash { animation: none; } }
+/* the tilted pitch: the grass leans back like a TV camera behind your goal; the cards stand on it (tmProj places them) */
+.sq-main { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.sq-pitch { position: relative; width: 100%; max-width: min(640px, calc((100vh - 250px) * 1.25)); justify-self: center; aspect-ratio: 5 / 4; min-width: 280px; cursor: pointer; }
+.sq-grass { position: absolute; inset: 2% 4% 0; transform: perspective(820px) rotateX(22deg); transform-origin: 50% 100%; background: repeating-linear-gradient(180deg, #23803d 0 10%, #1d6e34 10% 20%); box-shadow: inset 0 0 0 3px rgba(255,255,255,.6), inset 0 0 60px rgba(0,0,0,.35), 0 18px 30px rgba(0,0,0,.45); }
+.sq-grass i { position: absolute; border: 3px solid rgba(255,255,255,.5); pointer-events: none; }
+.sq-grass .tm-half { left: -3px; right: -3px; top: -3px; height: 50%; border-top: 0; }
+.sq-grass .tm-circle { left: 50%; top: 50%; width: 20%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.sq-grass .tm-box1 { left: 28%; right: 28%; top: -3px; height: 13%; } .sq-grass .tm-box2 { left: 28%; right: 28%; bottom: -3px; height: 13%; }
+.sq-pitch .fc-card { position: absolute; --w: calc(clamp(60px, 6.6vw, 94px) * var(--d, 1)); transform: translate(-50%, -84%); touch-action: none; }
+.sq-pitch .fc-card:active { transform: translate(-50%, calc(-84% + 2px)); }
+.sq-view { position: absolute; right: 2%; top: 0; z-index: 5; }
+.sq-benchrow { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; background: rgba(9,11,22,.72); box-shadow: inset 0 0 0 2px var(--slate-3); }
+.sq-benchrow h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 26px; line-height: .9; }
+.tm-bench { display: flex; gap: 8px; }
+.tm-bench .fc-card { --w: 70px; touch-action: none; }
+.sq-auto { font-size: 18px; }
+.sq-auto b { color: var(--muted); font-weight: 400; }
+.sq-auto.on b { color: var(--emerald); }
 .tm-ovr { display: flex; align-items: baseline; gap: 8px; margin-left: auto; margin-right: 8px; font-family: var(--font-label); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
 .tm-ovr b { font-family: var(--font-display); font-weight: 400; font-size: 48px; line-height: .8; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
-.tm-box { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.tm-pitch { position: relative; width: 100%; max-width: 520px; justify-self: center; aspect-ratio: 1 / 1; background: repeating-linear-gradient(180deg, #1d6b34 0 12%, #1a5f2e 12% 24%); box-shadow: inset 0 0 0 3px rgba(255,255,255,.55), 4px 4px 0 rgba(0,0,0,.45); overflow: hidden; }
-.tm-pitch i { position: absolute; border: 3px solid rgba(255,255,255,.45); pointer-events: none; }
-.tm-half { left: -3px; right: -3px; top: -3px; height: 50%; border-top: 0 !important; }
-.tm-circle { left: 50%; top: 50%; width: 22%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
-.tm-box1 { left: 30%; right: 30%; top: -3px; height: 11%; } .tm-box2 { left: 30%; right: 30%; bottom: -3px; height: 11%; }
 .tm-side { display: grid; gap: 10px; align-content: start; min-width: 0; }
-/* MY TEAM: the left column (pitch, bench), the spot you picked with its OUTFIT, YOUR PLAYERS, dragging cards */
-.tm-left { display: grid; gap: 12px; justify-items: center; min-width: 0; }
-.tm-left .tm-pitch { aspect-ratio: 5 / 6; max-width: min(460px, calc((100vh - 230px) * 5 / 6)); min-width: 250px; } /* a little taller than wide, so the cards never overlap */
-.tm-pitch .fc-card { width: 84px; height: 114px; }
-.tm-pitch .fc-face { width: 50px; height: 50px; }
-.tm-benchrow { display: flex; align-items: center; gap: 12px; }
-.tm-benchrow h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .9; }
-.tm-sel { display: grid; gap: 8px; padding: 12px; background: var(--slate-2); box-shadow: inset 0 0 0 2px var(--slate-3); }
-.tm-who { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.tm-who .fc-face { width: 64px; height: 64px; background: var(--ink); }
-.tm-who b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: .9; }
-.tm-who .tm-note { font-size: 15px; }
-.tm-oh { margin: 4px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 22px; line-height: .9; color: var(--gold); }
-.tm-outfit { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
-.tm-orow { display: grid; grid-template-columns: 82px 30px minmax(0, 1fr) 30px; gap: 6px; align-items: center; }
-.tm-orow .btn.small { min-width: 0; padding: 4px 0; justify-content: center; }
-.tm-orow b { font-family: var(--font-display); font-weight: 400; font-size: 15px; line-height: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-orow b.tm-n { font-size: 24px; color: var(--gold); }
+.tm-side h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: .9; }
+.tm-sel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; background: var(--slate-2); box-shadow: inset 0 0 0 2px var(--slate-3); }
+.tm-sel b { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .9; }
+.tm-selbtns, .cl-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.cp .cl-btns { display: grid; grid-template-columns: 1fr 1fr; } .cp .cl-btns .btn { justify-content: center; font-size: 17px; padding-left: 6px; padding-right: 6px; } .cp .cl-btns .pr-go { grid-column: 1 / -1; }
 .tm-rhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .tm-rhead .tm-note { font-family: var(--font-label); font-size: 10px; letter-spacing: .08em; }
-.tm-roster { display: grid; grid-template-columns: repeat(auto-fill, 80px); gap: 8px; max-height: 300px; overflow-y: auto; padding: 2px 4px 4px 2px; }
-.tm-roster .fc-card { width: 80px; height: 108px; touch-action: pan-y; }
-.tm-roster .fc-face { width: 44px; height: 44px; }
-.tm-roster .fc-name { font-size: 13px; max-width: 74px; }
-.tm-pitch .fc-card, .tm-bench .fc-card { touch-action: none; }
-.fc-num { position: absolute; right: 7px; top: 9px; font-family: var(--font-display); font-size: 20px; line-height: .8; color: #fff; text-shadow: 2px 2px 0 #000; }
-.fc-tag { position: absolute; right: 5px; top: 30px; padding: 1px 3px; font-family: var(--font-label); font-size: 8px; letter-spacing: .04em; color: var(--gold); background: rgba(0,0,0,.6); }
-.fc-card.dim { opacity: .4; }
-.fc-card.dragging { opacity: .3; }
-.fc-card.drop { box-shadow: inset 0 0 0 3px #2ee38f, 0 0 18px #2ee38f; }
-.fc-card.tm-ghost, .fc-card.tm-ghost * { pointer-events: none !important; }
-.fc-card.tm-ghost { position: fixed !important; z-index: 1000; transform: translate(-50%, -50%) rotate(-5deg) scale(1.08) !important; opacity: .92; box-shadow: 6px 8px 0 rgba(0,0,0,.45); }
-.tm-side h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: .9; }
+.tm-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); justify-items: center; gap: 10px 8px; max-height: calc(100vh - 330px); min-height: 160px; overflow-y: auto; padding: 4px 4px 6px 2px; }
+.tm-roster .fc-card { --w: 88px; touch-action: pan-y; }
 .tm-note { margin: 0; font-family: var(--font-body); font-size: 17px; line-height: 1.15; color: var(--muted); }
-.tm-bench { display: grid; grid-template-columns: repeat(3, minmax(0, 92px)); gap: 10px; }
-.fc-card { all: unset; box-sizing: border-box; cursor: pointer; position: relative; width: 92px; height: 124px; display: grid; justify-items: center; align-content: end; gap: 2px; padding: 6px 4px 8px;
-  background: linear-gradient(160deg, var(--rc) -30%, #17142a 52%, #0c0a12); box-shadow: inset 0 0 0 2px var(--rc), 3px 3px 0 rgba(0,0,0,.5); clip-path: polygon(0 6%, 50% 0, 100% 6%, 100% 100%, 0 100%); }
-.tm-pitch .fc-card { position: absolute; transform: translate(-50%, -50%); }
-.fc-card.empty { background: rgba(12,10,18,.7); box-shadow: inset 0 0 0 2px #5a5f78; }
-.fc-card.me { box-shadow: inset 0 0 0 3px var(--gold), 0 0 14px rgba(255,203,61,.5), 3px 3px 0 rgba(0,0,0,.5); }
-.fc-card.sel { box-shadow: inset 0 0 0 3px #fff, 0 0 16px #fff; }
-.fc-ovr { position: absolute; left: 7px; top: 9px; font-family: var(--font-display); font-size: 26px; line-height: .8; color: #fff; text-shadow: 2px 2px 0 #000; }
-.fc-ovr.out { color: #ff7a85; }
-.fc-pos { position: absolute; left: 8px; top: 33px; font-family: var(--font-label); font-size: 9px; letter-spacing: .06em; color: var(--rc); }
-.fc-card.me .fc-pos { color: var(--gold); }
-.fc-face { width: 56px; height: 56px; image-rendering: pixelated; }
-.fc-name { font-family: var(--font-display); font-weight: 400; font-size: 15px; line-height: .9; color: #fff; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fc-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.fc-card:active { transform: translate(2px, 2px); }
-.tm-pitch .fc-card:active { transform: translate(calc(-50% + 2px), calc(-50% + 2px)); }
-@media (hover: hover) { .fc-card:hover { filter: brightness(1.18); } }
 .st-team .gp-th .btn { margin-left: auto; }
 .st-tovr { font-family: var(--font-label); font-size: 11px; letter-spacing: .08em; color: var(--muted); margin-bottom: 8px; }
 .st-tovr b { font-family: var(--font-display); font-weight: 400; font-size: 30px; color: var(--gold); margin-left: 6px; }
 .tm-mini { display: flex; gap: 10px; flex-wrap: wrap; }
+.tm-mini .fc-card { --w: 78px; }
 .st-ovr { font-style: normal; color: var(--gold); margin-left: 6px; }
 #subs { z-index: 65; }
 #st-pick { z-index: 62; } /* the character picker sits over the team and story screens */
-.subs-box { width: min(760px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.subs-box { width: min(780px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 .subs-box h2 { margin: 0; }
 .subs-cols { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .subs-cols h3 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 400; font-size: 26px; }
 .subs-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.subs-list .fc-card { --w: 84px; }
 .subs-list.off .fc-card { opacity: .45; pointer-events: none; }
-@media (max-width: 760px) { .tm-box { grid-template-columns: 1fr; } .tm-left .tm-pitch { max-width: 380px; justify-self: center; width: 100%; } .tm-pitch .fc-card { width: 72px; height: 98px; } .tm-pitch .fc-face { width: 40px; height: 40px; } .tm-pitch .fc-name { font-size: 12px; max-width: 66px; } .tm-roster { max-height: none; } }
-@media (max-height: 460px) { .tm-box { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } .fc-card { width: 64px; height: 88px; } .fc-face { width: 36px; height: 36px; } .fc-ovr { font-size: 18px; top: 7px; left: 5px; } .fc-pos { top: 23px; left: 6px; } .fc-name { font-size: 11px; max-width: 60px; } .tm-bench { grid-template-columns: repeat(3, 64px); } .tm-roster .fc-card { width: 64px; height: 88px; } .tm-roster { grid-template-columns: repeat(auto-fill, 64px); } .fc-num { font-size: 15px; } .fc-tag { top: 22px; } .tm-left .tm-pitch { max-width: 300px; } .tm-pitch .fc-card { width: 56px; height: 76px; padding: 4px 2px 5px; } .tm-pitch .fc-face { width: 30px; height: 30px; } .tm-pitch .fc-name { font-size: 10px; max-width: 52px; } .tm-pitch .fc-ovr { font-size: 15px; top: 5px; left: 4px; } .tm-pitch .fc-pos { top: 18px; left: 5px; font-size: 7px; } }
-/* TRAINING and the drills' stars; the DAILY login calendar */
 /* MY CLUB (TeamUI): tabs SQUAD, LOCKER ROOM and MARKET, each with a 3D stage (the stadium shows through round the player,
    like the Locker: Showcase moves --stx/--sty to the stage) */
 #scr-team.club { background: radial-gradient(ellipse 17% 38% at var(--stx, 18%) var(--sty, 45%), rgba(9,11,22,.08) 40%, rgba(9,11,22,.93) 100%); }
-.cl-wrap { max-width: 1440px; }
+.cl-wrap { max-width: 1480px; }
 .cl-head { flex-wrap: wrap; gap: 10px 14px; }
 .cl-tabs { display: flex; gap: 4px; padding: 4px; background: rgba(9,11,22,.7); box-shadow: inset 0 0 0 2px var(--slate-3); }
 .cl-tab { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 16px; font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--muted); }
@@ -710,41 +734,140 @@ body.mv-hit2 canvas#gl { filter: grayscale(1) contrast(3.2) brightness(1.25); }
 .cl-em { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 26px; color: var(--emerald); }
 .cl-em img { width: 22px; height: 22px; image-rendering: pixelated; }
 .cl-body { display: grid; gap: 14px; align-items: start; }
-.cl-squad { grid-template-columns: minmax(230px, .85fr) minmax(0, 1.25fr) minmax(0, 1fr); }
-.cl-room { grid-template-columns: minmax(220px, .8fr) minmax(240px, 1fr) minmax(0, 1.1fr); }
-.cl-market { grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr) minmax(0, 1fr); }
+.cl-squad { grid-template-columns: minmax(240px, .78fr) minmax(0, 1.5fr) minmax(280px, 1fr); }
+.cl-room { grid-template-columns: minmax(220px, .7fr) minmax(240px, 1fr) minmax(0, 1.25fr); }
+.cl-market { grid-template-columns: minmax(0, 1.25fr) minmax(240px, .85fr) minmax(0, .9fr); }
 .cl-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .cl-col.panel { padding: 14px; }
 .cl-col h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .9; }
-.cl-stage { position: relative; height: clamp(260px, 52vh, 560px); touch-action: none; cursor: grab; }
+.cl-stage { position: relative; height: clamp(230px, 44vh, 540px); touch-action: none; cursor: grab; }
 .cl-stage:active { cursor: grabbing; }
-.cl-info { display: grid; gap: 6px; padding: 12px 14px; }
-.cl-capname { font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: .85; }
-.cl-capline { font-family: var(--font-label); font-size: 10px; letter-spacing: .06em; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cl-info { display: grid; gap: 8px; padding: 12px 14px; }
+.cp-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.cp-ovr { font-family: var(--font-display); font-size: 54px; line-height: .8; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+.cl-capname { display: block; font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: .85; }
+.cl-capline { font-family: var(--font-label); font-size: 10px; letter-spacing: .05em; color: var(--muted); line-height: 1.5; }
 .cl-moves { display: flex; gap: 4px; flex-wrap: wrap; }
 .cl-moves i { font-style: normal; padding: 3px 6px; font-family: var(--font-label); font-size: 9px; letter-spacing: .04em; background: var(--slate-2); box-shadow: inset 0 0 0 1px var(--slate-3); }
-.cl-btns, .tm-selbtns { display: flex; gap: 6px; flex-wrap: wrap; }
-.tm-sel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.tm-sel b { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .9; }
-.tm-sel .label, .tm-sel .tm-note { grid-column: 1 / -1; }
-.tm-sel .tm-selbtns { grid-row: 2; grid-column: 2; }
+/* PLAYER RANK: the rank number and the XP bar; RANK UP glows gold */
+.pr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.pr-lv { display: grid; justify-items: center; min-width: 46px; padding: 3px 6px 5px; font-family: var(--font-display); font-size: 30px; line-height: .85; color: var(--ink); background: var(--gold); box-shadow: 3px 3px 0 rgba(0,0,0,.45); }
+.pr-lv small { font-family: var(--font-label); font-size: 8px; letter-spacing: .08em; }
+.pr-xp { display: grid; gap: 4px; min-width: 0; }
+.pr-xp .xpbar i { background: linear-gradient(90deg, #ffcb3d, #ffe489); }
+.btn.gold, .btn.pr-go { color: var(--ink); background: var(--gold); box-shadow: inset 0 -5px 0 #b8860b, 0 0 18px rgba(255,203,61,.55), 3px 3px 0 rgba(0,0,0,.45); }
+/* VIEW PLAYER */
+#pv { z-index: 63; }
+.pv-box { position: relative; width: min(880px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 22px; align-items: start; }
+.pv-card { display: grid; justify-items: center; padding-top: 6px; }
+.pv-card .fc-card { --w: 210px; cursor: default; }
+.pv-info { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.pv-name { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 52px; line-height: .8; }
+.pv-info .rar { justify-self: start; }
+.pv-info h3 { margin: 4px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 26px; line-height: .9; }
+.pv-rank { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; background: var(--slate-2); box-shadow: inset 0 0 0 2px var(--slate-3); }
+.pv-moves { display: grid; gap: 6px; }
+.pv-moves div { display: grid; gap: 2px; padding: 6px 8px; background: rgba(9,11,22,.55); box-shadow: inset 3px 0 0 var(--gold); }
+.pv-moves b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: .9; }
+.pv-moves span { font-size: 15px; line-height: 1.1; color: var(--muted); }
+.pv-set { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pv-set .label { min-width: 64px; }
+.pv-set .tm-n { min-width: 44px; text-align: center; font-family: var(--font-display); font-size: 28px; color: var(--gold); }
+.pv-flows .fl.on { color: var(--ink); background: var(--fc, var(--text)); }
+.pv-flows .fl:not(.on) { box-shadow: inset 4px 0 0 var(--fc, #5a5f78), 3px 3px 0 rgba(0,0,0,.45); }
+.pv-x { position: absolute; right: 12px; top: 12px; }
+/* TEAM VIEW: the starters in 3D; plates follow their heads */
+.tv { z-index: 30; background: radial-gradient(ellipse 70% 62% at 50% 58%, transparent 45%, rgba(9,11,22,.8) 100%); }
+.tv-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.tv-tags { position: absolute; inset: 0; pointer-events: none; }
+.tv-tag { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 1px; padding: 4px 9px 5px; white-space: nowrap; background: rgba(9,11,22,.86); box-shadow: inset 0 0 0 2px var(--rc), 3px 3px 0 rgba(0,0,0,.45); }
+.tv-tag b { font-family: var(--font-display); font-weight: 400; font-size: 26px; line-height: .8; color: var(--gold); }
+.tv-tag span { font-family: var(--font-display); font-size: 18px; line-height: .9; }
+.tv-tag em { font-style: normal; font-family: var(--font-label); font-size: 8px; letter-spacing: .06em; color: var(--muted); }
+.tv-tag.cap { box-shadow: inset 0 0 0 3px var(--gold), 0 0 16px rgba(255,203,61,.5); }
+.tv-top { position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; gap: 14px; }
+.tv-top h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(28px, 4vw, 48px); line-height: .85; }
+.tv-crest { width: 56px; height: 56px; image-rendering: pixelated; }
+.tv-bot { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tv-bench { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: rgba(9,11,22,.8); box-shadow: inset 0 0 0 2px var(--slate-3); }
+.tv-b { font-family: var(--font-display); font-size: 18px; padding: 2px 8px; box-shadow: inset 3px 0 0 var(--rc); background: var(--slate-2); }
+.tv-b em { font-style: normal; color: var(--gold); }
+/* LOCKER ROOM: who, then a slot, then a skin from your collection */
 .lr-list, .mk-list { display: grid; gap: 6px; max-height: min(62vh, 640px); overflow-y: auto; padding: 2px 4px 4px 2px; }
-.lr-row, .mk-see { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 10px; align-items: center; padding: 6px 8px; background: var(--slate-2); box-shadow: inset 4px 0 0 var(--rc, #5a5f78); }
-.lr-row .fc-face, .mk-see .fc-face { grid-row: span 2; width: 44px; height: 44px; background: var(--ink); }
+.lr-row, .mk-see { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 6px 8px; background: var(--slate-2); box-shadow: inset 4px 0 0 var(--rc, #5a5f78); }
+.mk-see { grid-template-columns: 44px minmax(0, 1fr); }
+.lr-row .fc-face, .mk-see .fc-face { grid-row: span 2; width: 44px; height: 44px; background: var(--ink); image-rendering: pixelated; }
 .lr-row b, .mk-see b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: .9; }
 .lr-row > span, .mk-see > span { font-family: var(--font-label); font-size: 9px; letter-spacing: .06em; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.lr-row > span { grid-column: 2; }
+.lr-lv { grid-row: 1 / span 2; grid-column: 3; font-style: normal; font-family: var(--font-label); font-size: 9px; color: var(--gold); }
 .lr-row.on, .mk-row.on .mk-see { background: var(--slate-3); box-shadow: inset 4px 0 0 var(--rc, #5a5f78), inset 0 0 0 2px var(--gold); }
-.lr-row:focus-visible, .mk-see:focus-visible, .cl-tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.lr-row:focus-visible, .mk-see:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (hover: hover) { .lr-row:hover, .mk-see:hover { background: var(--slate-3); } }
-.lr-who { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.lr-who b { font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: .85; }
-.lr-edit .tm-outfit { grid-template-columns: 1fr; }
+.lr-name { display: grid; justify-items: center; gap: 2px; }
+.lr-name b { font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: .85; }
+.lr-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.lr-slots .tab { font-size: 18px; padding: 6px 10px; }
+.lr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; max-height: calc(100vh - 360px); min-height: 140px; overflow-y: auto; padding: 2px 4px 4px 2px; }
+.lr-item { position: relative; }
+.lr-item .art { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.lr-item .nm { font-size: 15px; line-height: .95; overflow-wrap: anywhere; }
+.lr-item[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--gold), inset 0 -5px 0 rgba(0,0,0,.3); background: var(--slate-3); }
+.lr-on { position: absolute; right: 4px; top: 4px; padding: 1px 4px; font-family: var(--font-label); font-size: 8px; letter-spacing: .04em; color: var(--ink); background: var(--gold); }
+.lr-edit .btn.emerald { justify-self: start; }
+/* MARKET: today's players as cards with their price; selling yours */
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 12px 10px; max-height: calc(100vh - 260px); overflow-y: auto; padding: 4px 4px 6px 2px; }
+.mk-offer { display: grid; justify-items: center; gap: 4px; padding: 6px 4px 8px; background: rgba(9,11,22,.5); box-shadow: inset 0 0 0 2px transparent; }
+.mk-offer.on { box-shadow: inset 0 0 0 2px var(--gold); background: rgba(255,203,61,.08); }
+.mk-offer .fc-card { --w: 100px; }
+.mk-offer .btn { width: 100%; justify-content: center; }
+.mk-up { font-style: normal; font-family: var(--font-label); font-size: 8px; letter-spacing: .04em; color: var(--gold); text-align: center; }
 .mk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
-.mk-price { display: grid; justify-items: end; font-family: var(--font-display); font-size: 22px; line-height: .9; color: var(--emerald); }
-.mk-price img { width: 16px; height: 16px; image-rendering: pixelated; display: inline; vertical-align: middle; margin-right: 3px; }
-.mk-price em { font-style: normal; font-family: var(--font-label); font-size: 8px; letter-spacing: .04em; color: var(--gold); }
-@media (max-width: 1000px) { .cl-squad, .cl-room, .cl-market { grid-template-columns: 1fr; } .cl-stage { height: clamp(220px, 38vh, 360px); } .lr-list, .mk-list { max-height: 42vh; } }
-@media (max-height: 460px) { .cl-stage { height: 230px; } .cl-tab { font-size: 16px; padding: 6px 10px; } .cl-capname { font-size: 28px; } }
+.mk-offer.mk-row { grid-template-columns: 1fr; }
+.mk-price { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 24px; line-height: .9; color: var(--emerald); }
+.mk-price img { width: 16px; height: 16px; image-rendering: pixelated; display: inline; vertical-align: middle; margin-right: 4px; }
+@media (max-width: 1000px) { .cl-squad, .cl-room, .cl-market { grid-template-columns: minmax(0, 1fr); } .cl-stage { height: clamp(200px, 32vh, 340px); } .lr-list, .mk-list { max-height: 42vh; } .tm-roster, .lr-grid, .mk-grid { max-height: none; } .sq-pitch { max-width: 560px; } .pv-box { grid-template-columns: minmax(0, 1fr); } .pv-card .fc-card { --w: 160px; } }
+@media (max-width: 560px) { .sq-pitch { min-width: 0; } .sq-pitch .fc-card { --w: calc(62px * var(--d, 1)); } .tm-bench .fc-card { --w: 62px; } .tm-roster { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); } .tm-roster .fc-card { --w: 80px; } .pv-name { font-size: 40px; } .subs-cols { grid-template-columns: 1fr; } .tv-tag span { font-size: 14px; } .tv-tag b { font-size: 20px; } }
+@media (max-height: 460px) { .cl-stage { height: 230px; } .cl-tab { font-size: 16px; padding: 6px 10px; } .cl-capname { font-size: 28px; } .sq-pitch { max-width: 520px; } .tv-tag { padding: 2px 6px; } .tv-tag span { font-size: 14px; } .tv-top h2 { font-size: 26px; } .tv-top .label { display: none; } .tv-top .tm-ovr b { font-size: 34px; } .tv-crest { width: 40px; height: 40px; } .pv-box { grid-template-columns: auto minmax(0, 1fr); } .pv-card .fc-card { --w: 136px; } .pv-name { font-size: 38px; } }
+@media (max-height: 460px) and (min-width: 700px) { .cl-squad { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } .sq-main { order: 1; } .tm-side { order: 2; } .cl-cap { order: 3; grid-column: 1 / -1; } .cl-cap .cl-stage { display: none; } .tm-roster { max-height: 300px; } }
+/* RANKED: the two modes (TEAM, SOLO) */
+#rk-pick { z-index: 60; }
+.rk-box { width: min(820px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 14px; }
+.rk-head { display: flex; gap: 14px; align-items: center; }
+.rk-head h2 { margin: 0; }
+.rk-head > div { display: grid; gap: 3px; }
+.rk-badge { width: 64px; height: 64px; image-rendering: pixelated; }
+.rk-rp { font-family: var(--font-label); font-size: 10px; letter-spacing: .06em; color: var(--gold); }
+.rk-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rk-mode { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 10px; align-content: start; padding: 16px; min-width: 0; background: linear-gradient(160deg, rgba(61,125,255,.28), rgba(9,11,22,.9) 70%); box-shadow: inset 0 0 0 3px #3d7dff, 4px 4px 0 rgba(0,0,0,.45); }
+.rk-mode.solo { background: linear-gradient(160deg, rgba(255,138,42,.28), rgba(9,11,22,.9) 70%); box-shadow: inset 0 0 0 3px var(--orange), 4px 4px 0 rgba(0,0,0,.45); }
+.rk-mode b { font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: .85; }
+.rk-tag { justify-self: start; padding: 2px 6px; font-family: var(--font-label); font-size: 9px; letter-spacing: .08em; color: var(--ink); background: var(--blue-light); }
+.rk-mode.solo .rk-tag { background: #ffc48f; }
+.rk-faces { display: flex; gap: 6px; }
+.rk-faces .rk-f, .rk-q { width: 40px; height: 40px; image-rendering: pixelated; background: var(--ink); box-shadow: inset 0 0 0 2px var(--slate-3); }
+.rk-q { display: grid; place-items: center; font-style: normal; font-family: var(--font-display); font-size: 26px; color: var(--muted); }
+.rk-line { font-size: 17px; line-height: 1.15; color: var(--muted); }
+.rk-ovr { font-family: var(--font-label); font-size: 10px; letter-spacing: .06em; color: var(--muted); }
+.rk-ovr em { font-style: normal; font-family: var(--font-display); font-size: 28px; color: var(--gold); margin-left: 6px; }
+.rk-go { justify-self: stretch; justify-content: center; }
+.rk-mode:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (hover: hover) { .rk-mode:hover { filter: brightness(1.15); } }
+@media (max-width: 620px) { .rk-modes { grid-template-columns: 1fr; } .rk-mode b { font-size: 32px; } }
+/* ACCOUNT: the button on the start screen and its pop-up */
+.iconbtn.acct { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-dot { width: 8px; height: 8px; flex: none; background: var(--muted); box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
+.ap-dot.on { background: var(--emerald); }
+#acct-pop { z-index: 64; }
+.ap-box { width: min(520px, 100%); display: grid; gap: 12px; }
+.ap-box h2 { margin: 0; }
+.ap-body { display: grid; gap: 10px; }
+.ap-me { display: grid; gap: 2px; }
+.ap-me b { font-family: var(--font-display); font-weight: 400; font-size: 44px; line-height: .85; color: var(--emerald); }
+.ap-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ap-row .on-in { flex: 1 1 160px; min-width: 0; }
+.ap-known { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.gr-res { display: grid; gap: 3px; margin-top: 6px; }
 /* RANK ROAD (RankUI): your rank, the road of rewards (a skin at every new rank), and the button on the start screen */
 .rr-go { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; display: grid; gap: 1px; margin-top: 8px; padding: 6px 10px; background: rgba(255,203,61,.12); box-shadow: inset 0 0 0 2px var(--gold); }
 .rr-go span { font-family: var(--font-display); font-size: 18px; line-height: .9; color: var(--gold); }
@@ -1616,7 +1739,7 @@ const Save = {
       club: 'ROVERS', skins: [], look: { hair: 'STYLE_HAIR', color: 'STYLE_COLOR', kit: 'TEAM_KIT', boots: 'TEAM_BOOTS', gloves: 'NO_GLOVES', acc: 'NO_ACC', celeb: 'JUMP' },
       rp: 0, pity: { style: 0, flow: 0, skin: 0 },
       stats: { played: 0, wins: 0, draws: 0, losses: 0, goals: 0, assists: 0, spins: 0, tackles: 0, ankles: 0, awakens: 0 },
-      spunStyle: null, bp: 0, goalSteps: {}, tone: 1, fkBest: 0, codes: [], topUpOff: false, story: { done: [] }, squad: {}, squadLook: {}, rankGot: 0, market: { day: '', bought: [], sold: {}, listed: [] }, capNum: 10, tutorial: false, onboarded: false, tips: [], // topUpOff: START OVER was pressed, so the tester pack no longer refills everything by itself
+      spunStyle: null, bp: 0, goalSteps: {}, tone: 1, fkBest: 0, codes: [], topUpOff: false, story: { done: [] }, squad: {}, squadLook: {}, growth: {}, autoSubs: true, rankGot: 0, market: { day: '', bought: [], sold: {}, listed: [] }, capNum: 10, tutorial: false, onboarded: false, tips: [], // topUpOff: START OVER was pressed, so the tester pack no longer refills everything by itself
       posFor: null, fid: '', friends: [], // fid: this device's friend id (random); friends: [{ f, n }] (the FRIENDS panel; kept here, so no account is needed)
       name: '', account: null, settings: { mute: false, quality: 'auto', sens: 1, invertY: false, btn: 1, assist: true, cutins: true, server: '', chat: 'all', cam: 'third', camPicked: false, autoFs: true, shiftLock: false, sky: 'day', showOnline: true, invites: 'all', frOpen: null, music: true, ballCue: 'auto' },
       howto: false,
@@ -1699,6 +1822,9 @@ const Save = {
       out.squadLook[id] = o;
     }
     out.rankGot = clamp(Math.floor(Number(out.rankGot) || 0), 0, 9999); // the RANK ROAD: the last step paid
+    const gr = out.growth && typeof out.growth === 'object' && !Array.isArray(out.growth) ? out.growth : {}; out.growth = {}; // PLAYER RANKS: { id: { xp, lv } }
+    for (const [k, g] of Object.entries(gr).slice(0, 120)) if (typeof k === 'string' && k.length < 24 && g && typeof g === 'object') out.growth[k] = { xp: clamp(Math.floor(Number(g.xp) || 0), 0, 99999), lv: clamp(Math.floor(Number(g.lv) || 1), 1, 10) };
+    out.autoSubs = out.autoSubs !== false;
     const mk = out.market && typeof out.market === 'object' ? out.market : {}, ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.length < 24).slice(0, 60) : []); // the MARKET
     out.market = { day: typeof mk.day === 'string' ? mk.day.slice(0, 12) : '', bought: ids(mk.bought), listed: ids(mk.listed), sold: Object.fromEntries(Object.entries(mk.sold && typeof mk.sold === 'object' ? mk.sold : {}).filter(([k, v]) => typeof k === 'string' && Number.isInteger(v) && v > 0 && v < 99).slice(0, 80)) };
     out.capNum = Number.isInteger(out.capNum) && out.capNum >= 1 && out.capNum <= 99 ? out.capNum : 10; // your own shirt number
@@ -3989,6 +4115,7 @@ class Player {
     this.flow = 0; this.flowT = 0; this.gamble = null; this.awake = 0; this.awakeT = 0;
     this.fx = {}; this.item = null; this.corePow = null; this.callT = 0; // corePow: an OMEGA CORES power to use (CORE_POWERS index)
     this.speedMul = 1; this.fit = 1; // fit: sprint drain (bots: fitter with skill)
+    this.shotMul = 1; this.energy = 1; this.tires = false; // shotMul: a ranked-up character (Grow); energy: TIREDNESS in MY CLUB matches (tires: this one gets tired)
     this.mods = { speed: 1, shot: 1, stamRegen: 1, stamDrain: 1, cdRate: 1, tackleRange: 1, tackleCd: 1 };
     this.stats = { goals: 0, assists: 0, shots: 0, onTarget: 0, tackles: 0, saves: 0, passes: 0, steals: 0 };
     this.ai = { think: rand(0, 0.3), target: V3(), wantShot: null, runT: 0, runTarget: null, offU: rand(-2, 2), offV: rand(-2, 2), offT: 0, dodgeIn: -1, abilIn: rand(1, 3), mark: null, task: 'pos' };
@@ -4074,7 +4201,7 @@ class Player {
   }
   computeMods() {
     const m = this.mods;
-    m.speed = this.speedMul; m.shot = 1; m.stamRegen = 1; m.stamDrain = 1; m.cdRate = 1; m.tackleRange = 1; m.tackleCd = 1;
+    m.speed = this.speedMul; m.shot = this.shotMul; m.stamRegen = 1; m.stamDrain = 1; m.cdRate = 1; m.tackleRange = 1; m.tackleCd = 1;
     if (this.flowT > 0) {
       const f = this.flowId ? FLOWS[this.flowId] : null;
       if (!f) m.speed *= 1.08;
@@ -4094,6 +4221,7 @@ class Player {
         if (fm.tackleCd) m.tackleCd *= fm.tackleCd;
       }
     }
+    if (this.tires && !this.isHuman && this.energy < ENERGY_LOW) { const k = this.energy / ENERGY_LOW; m.speed *= lerp(ENERGY_SLOW, 1, k); m.stamRegen *= lerp(0.7, 1, k); } // tired: slower, and the sprint comes back slower
     if (this.awakeT > 0 && this.style.awaken) {
       const am = this.style.awaken.mods || {};
       m.cdRate *= 2 * (am.cdRate || 1);
@@ -4160,6 +4288,7 @@ class Player {
       const moving = this.mx * this.mx + this.mz * this.mz > 0.01;
       if (this.exhausted && this.stamina >= STAM_BACK) this.exhausted = false;
       const sprinting = this.sprint && moving && !this.exhausted && this.stamina > 0 && !this.charging;
+      if (this.tires && !this.isHuman) this.energy = Math.max(0, this.energy - dt * (ENERGY_BASE + (sprinting ? ENERGY_RUN : 0))); // TIREDNESS: the match wears bots down, sprinting most
       let base = sprinting ? SPRINT_SPEED : RUN_SPEED;
       if (this.isGK) base *= 0.96;
       if (this.exhausted) base *= OUT_OF_BREATH;
@@ -6002,7 +6131,7 @@ const ROLE_ORDER = ['ST', 'FW', 'MID', 'LW', 'RW', 'DEF', 'DEF2'];
 const PRESET_MAX = 20, PRESET_NAME_MAX = 18;
 const ROLE_INFO = { GK: ['KEEPER', 'SAVE THEIR SHOTS'], ST: ['STRIKER', 'SCORE GOALS'], FW: ['FORWARD', 'SECOND STRIKER'], MID: ['MIDFIELD', 'PASS AND RUN'], LW: ['LEFT WING', 'RUN THE LEFT SIDE'], RW: ['RIGHT WING', 'RUN THE RIGHT SIDE'], DEF: ['DEFENDER', 'STOP THEIR ATTACKS'], DEF2: ['SIDE DEFENDER', 'GUARD THE SIDE'] };
 const leadRole = (roles) => roles.filter((r) => r !== 'GK').sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b))[0];
-const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
+const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked' && mode !== 'rankedsolo') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
 /* the featured mode changes every 3 hours on a fixed schedule from the clock (UTC), so everyone sees the same one */
 const FEATURED = ['heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
 /** how each mode looks in the menus (owner, Nov 25 2026: "make the ui better especially the mode choosers"): its pixel icon
@@ -6084,9 +6213,59 @@ const mySlot = (d) => (d.pos === 'GK' ? 'GK' : SQUAD_OF[d.pos && d.posFor === d.
 /** the starters' ratings averaged (a spot nobody was put in is ROOKIE's) */
 function teamOvr(d) {
   const me = mySlot(d);
-  const r = SQUAD_KEYS.map((k) => (k === me ? ovrOf(d.style, k) : ovrOf(d.squad[k] || 'ROOKIE', k)));
+  const r = SQUAD_KEYS.map((k) => (k === me ? ovrLv(d, d.style, k) : d.squad[k] ? ovrLv(d, d.squad[k], k) : ovrOf('ROOKIE', k)));
   return Math.round(r.reduce((a, v) => a + v, 0) / r.length);
-} // a line-up spot -> its squad slot
+}
+/* PLAYER RANKS (owner, Nov 28 2026: "you should be able to rank up your player if they have been playing for a long time"):
+   every character of yours earns XP for the time it plays in your matches (your captain too, a sub for its minutes, goals
+   on top). A full bar means RANK UP (a button on the player in MY CLUB): +1 rating, and in offline matches a little more
+   speed (GROW_SPEED) and shot power (GROW_SHOT) for each rank above 1. Save.data.growth[id] = { xp, lv }, lv 1 to GROW_MAX */
+const GROW_MAX = 10, GROW_XP = 60, GROW_WIN = 20, GROW_DRAW = 8, GROW_GOAL = 10, GROW_SPEED = 0.005, GROW_SHOT = 0.008;
+const Grow = {
+  of(d, id) { return (d.growth && d.growth[id]) || { xp: 0, lv: 1 }; },
+  lv(d, id) { return this.of(d, id).lv || 1; },
+  /** XP from one rank to the next: 120, 180, 240 ... */
+  need(lv) { return 120 + 60 * (lv - 1); },
+  ready(d, id) { const g = this.of(d, id); return g.lv < GROW_MAX && g.xp >= this.need(g.lv); },
+  add(d, id, xp) {
+    if (!STYLES[id] || !(xp > 0)) return 0;
+    d.growth = d.growth || {}; const g = d.growth[id] || (d.growth[id] = { xp: 0, lv: 1 });
+    if (g.lv >= GROW_MAX) return 0;
+    xp = Math.round(xp); g.xp = Math.min(g.xp + xp, 99999); return xp;
+  },
+  up(d, id) { if (!this.ready(d, id)) return false; const g = d.growth[id]; g.xp -= this.need(g.lv); g.lv++; return true; },
+  /** after a match: XP for every character of yours that played (played: seconds on the pitch by style), by the share of
+      the match it played, more for a win or a draw, and GROW_GOAL a goal. Returns [{ id, xp, ready }] */
+  award(d, played, len, res, goals) {
+    const out = [];
+    for (const id in played) {
+      if (!STYLES[id] || (id !== d.style && !d.styles.includes(id))) continue;
+      const f = Math.min(1, played[id] / Math.max(1, len));
+      if (f < 0.04) continue;
+      const xp = this.add(d, id, GROW_XP * f + (res === 'win' ? GROW_WIN : res === 'draw' ? GROW_DRAW : 0) * f + GROW_GOAL * ((goals && goals[id]) || 0));
+      if (xp) out.push({ id, xp, ready: this.ready(d, id) });
+    }
+    return out.sort((a, b) => b.xp - a.xp);
+  },
+};
+/** a character's rating with its rank (ovrOf is the plain card) */
+const ovrLv = (d, id, slot) => ovrOf(id, slot) + (STYLES[id] ? Grow.lv(d, id) - 1 : 0);
+/* the four numbers on a player card (owner, Nov 28 2026: "the card designs are way too basic"): from the rating, the
+   character's role, its Awakening (speed, shot) and a little of its own, plus its rank. Keepers show DIV HAN KIC REF */
+const CARD_STAT_ROLE = { ST: [-2, 5, -6, -24], WING: [5, -2, -2, -22], MID: [-5, -5, 5, -6], DEF: [-8, -20, -4, 5], GK: [1, -2, -3, 4] };
+const CARD_STATS = ['PAC', 'SHO', 'PAS', 'DEF'], CARD_STATS_GK = ['DIV', 'HAN', 'KIC', 'REF'];
+function cardStats(id, lv = 1) {
+  const st = STYLES[id]; if (!st) return [0, 0, 0, 0];
+  const o = OVR_BASE[st.rarity] || 70, r = CARD_STAT_ROLE[st.role] || CARD_STAT_ROLE.ST, am = (st.awaken && st.awaken.mods) || {};
+  let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const add = [am.speed ? (am.speed - 1) * 40 : 0, am.shot ? (am.shot - 1) * 40 : 0, 0, am.tackleRange ? (am.tackleRange - 1) * 12 : 0];
+  return r.map((v, i) => clamp(Math.round(o + v + add[i] + ((h >>> (i * 5)) % 7) - 3 + (lv - 1)), 30, 99));
+}
+/* TIREDNESS (owner, Nov 28 2026: "subs are useless as of now"): in your offline matches with MY CLUB every bot on both teams
+   (never you, never a keeper) tires as the match goes on (ENERGY_BASE a second, ENERGY_RUN more while sprinting). Under
+   ENERGY_LOW it slows down, to ENERGY_SLOW of its speed when empty, and its sprint comes back slower. A sub comes on fresh;
+   AUTO SUBS (Save.data.autoSubs) bring the bench on for the most tired at AUTO_SUB_AT of the match */
+const ENERGY_BASE = 0.0021, ENERGY_RUN = 0.0042, ENERGY_LOW = 0.6, ENERGY_SLOW = 0.86, AUTO_SUB_AT = [0.45, 0.7], AUTO_SUB_BELOW = 0.62; // a line-up spot -> its squad slot
 const Story = {
   goalText(g) { if (g.stars) return 'GET ' + g.stars + (g.stars > 1 ? ' STARS' : ' STAR'); return 'WIN' + (g.by ? ' BY ' + g.by : '') + (g.mine ? ' AND SCORE ' + g.mine + ' YOURSELF' : '') + (g.clean ? ' WITHOUT LETTING ONE IN' : ''); },
   rewardList(r) { return [r.em ? '+' + r.em + ' EMERALDS' : null, r.bp ? '+' + r.bp + ' BLUEPRINTS' : null, r.style ? 'NEW CHARACTER: ' + STYLES[r.style].name : null].filter(Boolean); },
@@ -6323,7 +6502,7 @@ function dayKey(t = Date.now()) { const d = new Date(t); return d.getFullYear() 
    MKT_OFFERS characters for emeralds (MKT_PRICE by rarity). Selling one of yours pays MKT_SELL of its price and puts it
    back on the market for more: each sale of a character raises its price by MKT_UP (Save.data.market.sold counts them).
    Story characters are never bought or sold, your captain (the style you play) cannot be sold */
-const MKT_PRICE = { Rare: 400, Epic: 900, Legendary: 2000, Mythic: 3500, Generational: 6000 };
+const MKT_PRICE = { Rare: 900, Epic: 2000, Legendary: 4500, Mythic: 8000, Generational: 14000 }; // owner, Nov 28 2026: "the prices are a bit of a bargain" (they were 400, 900, 2000, 3500, 6000)
 const MKT_OFFERS = 6, MKT_SELL = 0.5, MKT_UP = 1.25;
 const Market = {
   price(d, id) { const st = STYLES[id]; return Math.round((MKT_PRICE[st.rarity] || 400) * Math.pow(MKT_UP, d.market.sold[id] || 0) / 10) * 10; },
@@ -6353,7 +6532,7 @@ const Market = {
     if (!this.canSell(d, id)) return STYLES[id] && STYLES[id].story ? 'STORY CHARACTERS STAY' : id === d.style ? 'THAT IS YOUR CAPTAIN' : 'YOU DO NOT HAVE THEM';
     d.emeralds += this.sellPrice(d, id); d.styles = d.styles.filter((x) => x !== id);
     for (const k of ['ST', 'WING', 'MID', 'DEF', 'GK']) if (d.squad[k] === id) delete d.squad[k];
-    d.squad.bench = (d.squad.bench || []).filter((x) => x !== id); delete d.squadLook[id];
+    d.squad.bench = (d.squad.bench || []).filter((x) => x !== id); delete d.squadLook[id]; if (d.growth) delete d.growth[id]; // a player you sell starts again at rank 1
     d.market.sold[id] = (d.market.sold[id] || 0) + 1; if (!d.market.listed.includes(id)) d.market.listed.push(id);
     return true;
   },
@@ -6520,7 +6699,8 @@ const Hud = { toast() {}, label() {}, banner() {}, goal() {}, flowReady() {}, cu
 const BOT_NAMES = ['BLOK', 'CUBO', 'PIXL', 'VOXX', 'CHUNK', 'BRIK', 'TILE', 'STAK', 'OBBY', 'GRAV', 'LOAM', 'SLAB', 'COBB', 'FLINT', 'QUARTZ', 'MOSS', 'DUSK', 'EMBR', 'RUNE', 'KRYS', 'BYTE', 'NOVA', 'REDS', 'TUFF'];
 const MODES = {
   // rewards: offline, only these full-time matches give rewards (online with friends, every mode does)
-  ranked: { name: 'RANKED', ranked: true, items: false, rewards: true },
+  ranked: { name: 'RANKED TEAM', ranked: true, items: false, rewards: true }, // owner, Nov 28 2026: two RANKED modes: your MY CLUB team plays with you here,
+  rankedsolo: { name: 'RANKED SOLO', ranked: true, solo: true, items: false, rewards: true }, // and here random teammates (not your team): one rank for both
   quick: { name: 'QUICK MATCH', ranked: false, items: false, rewards: true }, // 4v4: keeper, defender, midfielder, striker (owner: a midfielder that played up front like a striker was confusing)
   lawless: { name: 'LAWLESS', ranked: false, items: true, rewards: true },
   koth: { name: 'KING OF THE HILL', ranked: false, items: false, hill: true, tip: 'HOLD THE BALL IN THE RING FOR POINTS \u00b7 GOALS ARE WORTH 3' },
@@ -6579,7 +6759,14 @@ class Match {
     if (this.cfg.heist) this.buildHeist();
     if (this.cfg.chaos) this.chaos = { on: null, t: CHAOS_FIRST, last: null };
     if (this.cfg.bomb) this.bomb = { t: BOMB_FUSE };
+    this.growth = !opts.humans && opts.growth ? opts.growth : null; // PLAYER RANKS: your characters' ranks (offline only)
     this.buildTeams(opts);
+    // TIREDNESS (owner: "subs are useless"): your MY CLUB matches wear every bot down, so fresh legs from the bench matter;
+    // played / goalsBy: your characters' time on the pitch and goals, for their PLAYER RANK XP
+    this.fatigue = !this.online && !!opts.squad && !!this.human && !this.cfg.practice && !this.cfg.tutorial && !this.cfg.drill;
+    this.autoSubs = this.fatigue && opts.autoSubs !== false; this.subAt = 0; this.subDue = 0; this.subDueT = 0; this.tiredTold = {};
+    this.played = {}; this.goalsBy = {};
+    for (const p of this.players) { if (this.fatigue && !p.isGK) p.tires = true; this.grown(p); }
     // whose PASS calls make teammates look up (the human; in a test match, a bot striker that calls like a human)
     this.caller = opts.caller ? this.teams[0].find((p) => p.role === leadRole(this.rolesFor(0))) : this.autopilot ? null : this.human;
     if (this.cfg.practice && this.human) this.startFreeKicks(); else if (this.cfg.tutorial && this.human) this.startTutorial(); else if (this.cfg.drill && this.human) this.startDrill(); else this.setupKickoff(0, true, !!opts.intro); // the intro (Game.beginIntro): no kickoff banner until it is over
@@ -6637,6 +6824,7 @@ class Match {
           const sk = opts.teamD ? opts.teamD[team] : this.d;
           p.speedMul = 1 + 0.045 * sk; p.fit = 1.1 - 0.25 * sk;
         }
+        if (!net && (human || (sq && STYLES[sq]))) p.mine = true; // one of your own characters (your captain, MY CLUB): it earns PLAYER RANK XP
         this.players.push(p); this.teams[team].push(p);
         if (net) { p.netId = net.id; this.humans.push(p); } else if (human) this.human = p;
       }
@@ -6779,9 +6967,9 @@ class Match {
       p.ai.wantShot = null; p.ai.dodgeIn = -1; p.ai.task = 'pos'; p.ai.receive = null; p.ai.runT = 0;
     }
     if (quiet) return;
-    if (first && this.mode === 'ranked') Hud.banner('VS ' + TIER_NAMES[this.tier], TEAM[1].full + ' \u00b7 ' + TIER_NAMES[this.tier] + ' BOTS \u00b7 WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15', TIER_MATS[this.tier].a);
+    if (first && this.cfg.ranked) Hud.banner((this.cfg.solo ? 'SOLO VS ' : 'TEAM VS ') + TIER_NAMES[this.tier], TEAM[1].full + ' \u00b7 ' + TIER_NAMES[this.tier] + ' BOTS \u00b7 WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15', TIER_MATS[this.tier].a);
     else if (first && this.cfg.tip) Hud.banner(this.cfg.name, this.cfg.tip, '#b65cff');
-    else if (first) Hud.banner(this.cfg.name, this.mode === 'ranked' ? 'WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15' : this.mode === 'lawless' ? (Touch.on ? 'GRAB THE ? BLOCKS \u00b7 TAP ITEM TO USE' : 'GRAB THE ? BLOCKS \u00b7 X USES YOUR ITEM') : 'NO RANK ON THE LINE', TEAM[0].hex);
+    else if (first) Hud.banner(this.cfg.name, this.cfg.ranked ? 'WIN +25 RP \u00b7 DRAW +5 \u00b7 LOSS -15' : this.mode === 'lawless' ? (Touch.on ? 'GRAB THE ? BLOCKS \u00b7 TAP ITEM TO USE' : 'GRAB THE ? BLOCKS \u00b7 X USES YOUR ITEM') : 'NO RANK ON THE LINE', TEAM[0].hex);
     else Hud.banner('KICKOFF', TEAM[team].name + ' BALL', TEAM[team].hex);
     if (!first && this.human && Touch.on) Touch.faceGoal(this);
     if (first && this.size === 5 && this.human) this.toast('THEY PLAY ' + this.setupOf(1 - this.human.team).name + ' · YOU PLAY ' + this.setupOf(this.human.team).name, 'gold', this.human);
@@ -6808,7 +6996,8 @@ class Match {
     if (ph === 'goal' && this.tut && this.phaseT >= 2) { this.phase = 'play'; this.phaseT = 0; const h = this.human; this.ball.reset(clamp(h.pos.x, -F.W + 2, F.W - 2), clamp(h.pos.z, -F.L + 3, F.L - 3)); }
     if (ph === 'goal' && !this.tut && this.phaseT >= (this.fk ? 2.4 : 3.9)) { if (this.fk) this.nextFreeKick(); else if (this.pendingEnd) this.endMatch(); else this.setupKickoff(1 - this.lastGoal.team); }
     if (ph === 'out' && this.phaseT >= 1.05) this.doRestart();
-    if ((ph === 'play' || ph === 'out') && !this.fk && !this.tut && !this.drill) this.tickClock(dt);
+    if ((ph === 'play' || ph === 'out') && !this.fk && !this.tut && !this.drill) { this.tickClock(dt); this.tickSquad(dt, true); }
+    else if ((ph === 'kickoff' || ph === 'goal') && this.fatigue && this.subDue) this.tickSquad(dt, false); // a stop in play: a good moment for a sub that is due
     if (this.drill) this.updateDrill(dt);
     if (this.hill && ph === 'play' && !this.fk) this.updateHill(dt);
     if (this.heist) this.updateHeist(dt);
@@ -6847,6 +7036,37 @@ class Match {
     if (this.cfg.items && !this.fk) this.updateItems(dt);
     this.updateFx(dt);
     for (const p of this.players) p.animate(dt);
+  }
+  /** PLAYER RANKS: a character of yours (p.mine) that is ranked up is a little quicker and shoots a little harder */
+  grown(p) {
+    const g = p.mine && this.growth && this.growth[p.styleId], lv = g ? g.lv || 1 : 1;
+    if (lv > 1) { p.speedMul *= 1 + GROW_SPEED * (lv - 1); p.shotMul = 1 + GROW_SHOT * (lv - 1); }
+  }
+  /** while the clock runs: your characters' time on the pitch, and AUTO SUBS for tired bots at AUTO_SUB_AT of the match
+      (done at the next stop in play, or 12s later anyway); without auto subs a note says who is tired */
+  tickSquad(dt, live) {
+    const h = this.human; if (!h || this.online) return;
+    if (live) for (const p of this.teams[h.team]) if (p.mine) this.played[p.styleId] = (this.played[p.styleId] || 0) + dt;
+    if (!this.fatigue) return;
+    const frac = this.golden ? 1 : 1 - this.clock / this.len;
+    if (live && this.subAt < AUTO_SUB_AT.length && frac >= AUTO_SUB_AT[this.subAt]) { this.subAt++; this.subDue += this.subAt; this.subDueT = 0; }
+    const benchOk = this.bench.length && this.subsLeft > 0;
+    if (!this.autoSubs) {
+      if (benchOk) for (const p of this.teams[h.team]) if (p.tires && !p.isHuman && p.energy < 0.4 && !this.tiredTold[p.role]) { this.tiredTold[p.role] = true; this.toast((ROLE_INFO[p.role] ? ROLE_INFO[p.role][0] : p.role) + ' ' + p.style.name + ' IS TIRED \u00b7 PAUSE FOR SUBS', 'gold', h); break; }
+      return;
+    }
+    if (!this.subDue) return;
+    this.subDueT += dt;
+    if (this.phase === 'play' && this.subDueT < 12) return;
+    let n = this.subDue; this.subDue = 0;
+    const tired = this.teams[h.team].filter((p) => p.tires && !p.isHuman && !p.isGK && p.energy < AUTO_SUB_BELOW).sort((a, b) => a.energy - b.energy);
+    for (const p of tired) {
+      if (n <= 0 || this.subsLeft <= 0) break;
+      const slot = SQUAD_OF[p.role] || 'MID', id = this.bench.filter((x) => STYLES[x] && !STYLES[x].gk).sort((a, b) => ovrOf(b, slot) - ovrOf(a, slot))[0];
+      if (!id) break;
+      const was = p.style.name, q = this.subIn(p, id);
+      if (q) { n--; this.toast('AUTO SUB: ' + q.style.name + ' ON FOR ' + was + ' (TIRED)', 'good', h); }
+    }
   }
   tickClock(dt) {
     if (!this.golden) {
@@ -8142,6 +8362,8 @@ class Match {
     const sl = this.squadLooks && this.squadLooks[id];
     const p = new Player(this, { team: old.team, role: old.role, human: false, style: id, flow: sl && sl.flow && FLOWS[sl.flow] ? sl.flow : null, look: sl ? squadLookIds(sl) : botLook(), skin: null, number: num, name: pick(BOT_NAMES.filter((n) => !this.players.some((q) => q.name === n))) || old.name });
     p.pos.copy(old.pos); p.yaw = old.yaw;
+    p.mine = true; p.tires = this.fatigue; p.energy = 1; this.grown(p); // fresh legs from the bench (TIREDNESS), and its PLAYER RANK
+    if (old.speedMul !== 1 && !old.mine) p.speedMul *= old.speedMul; // (a test team's skill speed stays with the spot)
     const b = this.ball, had = b.owner === old;
     this.players[this.players.indexOf(old)] = p; const T = this.teams[old.team]; T[T.indexOf(old)] = p;
     if (had) { b.owner = null; this.possess(p, true); }
@@ -8493,6 +8715,7 @@ class Match {
     }
     this.lastGoal = { team, scorer, assister, own };
     if (scorer && scorer === this.human) this.myGoals++; // STORY goals like "score 2 yourself"
+    if (scorer && scorer.mine) this.goalsBy[scorer.styleId] = (this.goalsBy[scorer.styleId] || 0) + 1; // PLAYER RANKS: XP for goals
     if (this.heist && this.heist.last && !this.pendingEnd) { const L = this.heist.last; this.heistPower(team, L.jack ? HEIST_JACK : L.r, scorer); } // the core's power
     if (scorer && scorer.isHuman && k && (k.type === 'shot' || k.type === 'header')) {
       const F = this.featsOf(scorer);
@@ -10528,12 +10751,14 @@ const Touch = {
    profile cards. Lives on the Profile screen.
    ===================================================================== */
 const GUEST_KEY = 'scorz.save.guest'; // the guest progress, kept aside while you are signed in
+const ACCTS_KEY = 'scorz.accounts'; // names signed in on this device before (names only), to sign back in quickly
 const Account = {
   user: null, token: null, friends: [], requests: [], pending: false, syncT: 0, msg: '',
   init() {
     if (Portal.on) return; // on CrazyGames only their account is allowed
     const a = Save.data.account;
-    if (a && a.token) { this.user = a.user; this.token = a.token; this.refresh(); }
+    if (a && a.token) { this.user = a.user; this.token = a.token; this.refresh(); this.remember(a.user); }
+    this.chip();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.upload(true); });
   },
   base() { return Net.serverUrl().replace(/^ws/, 'http').replace(/\/ws$/, ''); },
@@ -10552,13 +10777,18 @@ const Account = {
     if (r.error) { this.msg = r.error; UI.renderProfile(); return r; }
     this.user = r.user; this.token = r.token;
     const me = await this.api('me');
-    try { localStorage.setItem(GUEST_KEY, JSON.stringify(Save.data)); } catch (e) {}
+    if (me.error) { this.user = null; this.token = null; this.msg = me.error; UI.renderProfile(); this.renderPop(); return me; } // could not read the account's progress: change nothing on this device
+    // owner, Nov 28 2026: "when I switch it still keeps my account". Signing in to an account that has its own progress
+    // keeps the guest progress aside (it comes back when you sign out). A new account (or one with nothing saved) TAKES the
+    // guest progress, so nothing is left behind: signing out then is a fresh guest, not a copy of the account
+    try { if (me.save) localStorage.setItem(GUEST_KEY, JSON.stringify(Save.data)); else localStorage.removeItem(GUEST_KEY); } catch (e) {}
     if (me.save) this.useSave(me.save); // your account's progress replaces the guest progress on this device
+    this.remember(r.user);
     Save.data.account = { user: this.user, token: this.token }; Save.data.name = this.user;
     Save.save();
     if (!me.save) await this.upload();
     this.msg = create ? 'ACCOUNT MADE. YOUR PROGRESS IS SAVED ON THE SERVER.' : 'SIGNED IN. WELCOME BACK.';
-    Net.hello(); this.refresh();
+    Net.hello(); this.refresh(); this.chip();
     return r;
   },
   useSave(save) {
@@ -10574,8 +10804,48 @@ const Account = {
     const settings = Save.data.settings;
     try { localStorage.setItem(Save.key, JSON.stringify(Object.assign(guest || Save.defaults(), { account: null, settings }))); } catch (e) {}
     Save.load(); Save.validate(); Save.data.account = null; Save.save();
-    this.msg = 'SIGNED OUT. THIS DEVICE IS BACK TO GUEST PROGRESS.';
-    UI.renderLobby(); Showcase.ensure(); Net.hello(); UI.renderProfile();
+    this.msg = 'SIGNED OUT. YOU ARE A GUEST NOW. SIGN IN AGAIN ANY TIME.';
+    try { localStorage.removeItem(GUEST_KEY); } catch (e) {} // the guest progress is on the device again, not kept aside any more
+    UI.renderLobby(); Showcase.ensure(); Net.hello(); UI.renderProfile(); this.renderPop();
+  },
+  /** names signed in on this device before (newest first, up to 5): tap one to fill in the name */
+  known() { try { const a = JSON.parse(localStorage.getItem(ACCTS_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 5) : []; } catch (e) { return []; } },
+  remember(user) { if (!user) return; try { localStorage.setItem(ACCTS_KEY, JSON.stringify([user].concat(this.known().filter((x) => x.toLowerCase() !== String(user).toLowerCase())).slice(0, 5))); } catch (e) {} },
+  forget(user) { try { localStorage.setItem(ACCTS_KEY, JSON.stringify(this.known().filter((x) => x !== user))); } catch (e) {} },
+  /** SWITCH ACCOUNT: sign out, then the sign-in boxes are ready for the other one */
+  switchAcct() { this.signOut(); this.msg = 'SIGNED OUT. SIGN IN TO THE OTHER ACCOUNT, OR PLAY AS A GUEST.'; this.renderPop(); setTimeout(() => { const u = $('ap-user'); if (u) u.focus(); }, 0); },
+  /* ---------- the ACCOUNT pop-up from the start screen's account button (#acct-chip) ---------- */
+  tplPop() {
+    return `<section id="acct-pop" class="overlay" hidden><div class="dialog panel ap-box"><h2>ACCOUNT</h2><div class="ap-body" id="ap-body"></div><button class="btn" id="ap-close" type="button">CLOSE</button></div></section>`;
+  },
+  chip() {
+    const b = $('acct-chip'); if (!b) return;
+    b.hidden = Portal.on; if (Portal.on) return;
+    b.innerHTML = this.token ? `<i class="ap-dot on"></i>${esc(this.user)}` : '<i class="ap-dot"></i>GUEST · SIGN IN';
+  },
+  openPop() { if (Portal.on) return; this.renderPop(true); $('acct-pop').hidden = false; },
+  renderPop(fresh) {
+    const el = $('ap-body'); if (!el || (!fresh && $('acct-pop').hidden)) { this.chip(); return; }
+    const kn = this.known();
+    el.innerHTML = this.token
+      ? `<div class="ap-me"><span class="label">SIGNED IN AS</span><b>${esc(this.user)}</b><span class="tm-note">Your progress is saved on the SCORZ server.</span></div>
+        <div class="ap-row"><button class="btn small blue" id="ap-switch" type="button">SWITCH ACCOUNT</button><button class="btn small" id="ap-out" type="button">SIGN OUT</button></div>
+        <p class="tm-note">Sign out and this device goes back to guest progress. Your account keeps everything: sign in again whenever you want.</p>`
+      : `<p class="tm-note">You are playing as a guest. Sign in to your account, or make one (just a name and a password).</p>
+        ${kn.length ? `<div class="ap-known"><span class="label">ON THIS DEVICE BEFORE</span>${kn.map((u) => `<button class="btn small" type="button" data-known="${esc(u)}">${esc(u)}</button>`).join('')}</div>` : ''}
+        <div class="ap-row"><input class="on-in" id="ap-user" maxlength="12" placeholder="NAME" autocomplete="username" spellcheck="false"><input class="on-in" id="ap-pass" type="password" maxlength="64" placeholder="PASSWORD" autocomplete="current-password"></div>
+        <div class="ap-row"><button class="btn small blue" id="ap-in" type="button">SIGN IN</button><button class="btn small" id="ap-new" type="button">CREATE ACCOUNT</button></div>
+        <p class="tm-note small">A new account takes the progress you have now. Never use your real name or a password you use anywhere else.</p>`;
+    el.insertAdjacentHTML('beforeend', `<p class="on-status" id="ap-msg">${esc(this.msg)}</p>`);
+    const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => { Sfx.init(); Sfx.click(); fn(); }); };
+    const v = (id) => ($(id) ? $(id).value : '');
+    on('ap-switch', () => this.switchAcct());
+    on('ap-out', () => this.signOut());
+    const go = async (create) => { await this.signIn(v('ap-user'), v('ap-pass'), create); this.renderPop(); };
+    on('ap-in', () => go(false)); on('ap-new', () => go(true));
+    const pw = $('ap-pass'); if (pw) pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(false); });
+    el.querySelectorAll('[data-known]').forEach((b) => b.addEventListener('click', () => { Sfx.click(); $('ap-user').value = b.dataset.known; $('ap-pass').focus(); }));
+    this.chip();
   },
   /** called on every save; the upload happens a few seconds later, once */
   changed() { if (this.token) this.pending = true; },
@@ -10605,13 +10875,14 @@ const Account = {
       return `<h3>ACCOUNT</h3><p class="pf-note">You are playing as a guest, and your progress stays in this browser. Make an account (just a name and a password) to keep it on the SCORZ server, play on any device and add friends.</p>
         <div class="on-row"><input class="on-in" id="ac-user" maxlength="12" placeholder="NAME" autocomplete="username" spellcheck="false"><input class="on-in" id="ac-pass" type="password" maxlength="64" placeholder="PASSWORD" autocomplete="current-password"></div>
         <div class="on-row"><button class="btn small blue" id="ac-in" type="button">SIGN IN</button><button class="btn small" id="ac-new" type="button">CREATE ACCOUNT</button></div>
+        ${this.known().length ? `<div class="ap-known"><span class="label">ON THIS DEVICE BEFORE</span>${this.known().map((u) => `<button class="btn small" type="button" data-known="${esc(u)}">${esc(u)}</button>`).join('')}</div>` : ''}
         <p class="on-status" id="ac-msg">${esc(this.msg)}</p>
         <p class="pf-note small">Never use your real name or a password you use anywhere else. Friends only ever see your profile card.</p>`;
     }
     const fr = this.friends.map((f) => `<div class="fr-row"><b>${esc(f.user)}</b><span class="label ${f.online ? 'on' : ''}">${f.online ? (f.room ? (f.playing ? 'PLAYING IN ' : 'IN ROOM ') + esc(f.room) : 'ONLINE') : 'OFFLINE'}</span>
       <button class="btn small" type="button" data-card="${esc(f.user)}">CARD</button>${f.room ? `<button class="btn small blue" type="button" data-join="${esc(f.room)}">JOIN</button>` : ''}${f.online && f.id ? `<button class="btn small" type="button" data-invite="${esc(f.id)}">INVITE</button>` : ''}<button class="btn ghost" type="button" data-remove="${esc(f.user)}">REMOVE</button></div>`).join('');
     const rq = this.requests.map((u) => `<div class="fr-row"><b>${esc(u)}</b><span class="label">WANTS TO BE FRIENDS</span><button class="btn small blue" type="button" data-accept="${esc(u)}">ACCEPT</button><button class="btn ghost" type="button" data-decline="${esc(u)}">NO THANKS</button></div>`).join('');
-    return `<h3>ACCOUNT</h3><div class="on-row"><span class="label">SIGNED IN AS</span><b class="ac-name">${esc(this.user)}</b><button class="btn small" id="ac-out" type="button">SIGN OUT</button></div>
+    return `<h3>ACCOUNT</h3><div class="on-row"><span class="label">SIGNED IN AS</span><b class="ac-name">${esc(this.user)}</b><button class="btn small" id="ac-switch" type="button">SWITCH ACCOUNT</button><button class="btn small" id="ac-out" type="button">SIGN OUT</button></div>
       <p class="pf-note">Your progress is saved on the SCORZ server.</p>
       <h3>FRIENDS</h3><div class="on-row"><input class="on-in" id="fr-name" maxlength="12" placeholder="FRIEND'S NAME" spellcheck="false"><button class="btn small" id="fr-add" type="button">ADD FRIEND</button><button class="btn ghost" id="fr-refresh" type="button">REFRESH</button></div>
       <p class="on-status" id="ac-msg">${esc(this.msg)}</p>${rq}${fr || '<p class="label">NO FRIENDS YET. ADD ONE BY THEIR SCORZ NAME.</p>'}`;
@@ -10623,6 +10894,8 @@ const Account = {
     on('ac-in', () => this.signIn(v('ac-user'), v('ac-pass'), false));
     on('ac-new', () => this.signIn(v('ac-user'), v('ac-pass'), true));
     on('ac-out', () => this.signOut());
+    on('ac-switch', () => { this.switchAcct(); UI.renderProfile(); setTimeout(() => { const u = $('ac-user'); if (u) u.focus(); }, 0); });
+    el.querySelectorAll('[data-known]').forEach((b) => b.addEventListener('click', () => { Sfx.click(); const u = $('ac-user'); if (u) { u.value = b.dataset.known; $('ac-pass').focus(); } }));
     on('fr-add', () => this.friendAction('add', v('fr-name')));
     on('fr-refresh', () => this.refresh());
     el.querySelectorAll('[data-accept]').forEach((b) => b.addEventListener('click', () => this.friendAction('accept', b.dataset.accept)));
@@ -14010,16 +14283,30 @@ const RankUI = {
         <section class="panel rr-top" id="rr-top"></section>
         <section class="panel rr-box"><div class="rr-road" id="rr-road"></div></section>
       </div>
-    </section>`;
+    </section>
+    <section id="rk-pick" class="overlay" hidden><div class="dialog panel rk-box"><div class="rk-head" id="rk-head"></div><div class="rk-modes" id="rk-modes"></div><button class="btn" id="rk-close" type="button">CLOSE</button></div></section>`;
   },
   bind() {
     $('ranks-back').addEventListener('click', () => { Sfx.click(); UI.show('lobby'); });
-    $('scr-ranks').addEventListener('click', (e) => { if (e.target.closest('#rr-play')) { Sfx.init(); Sfx.click(); Game.startMatch('ranked'); } });
+    $('scr-ranks').addEventListener('click', (e) => { if (e.target.closest('#rr-play')) { Sfx.init(); Sfx.click(); this.openPick(); } });
+    $('rk-close').addEventListener('click', () => { Sfx.click(); $('rk-pick').hidden = true; });
+    $('rk-modes').addEventListener('click', (e) => { const b = e.target.closest('[data-rk]'); if (!b) return; Sfx.init(); Sfx.click(); $('rk-pick').hidden = true; Game.startMatch(b.dataset.rk); });
   },
   open() {
     const got = Rank.claim(Save.data);
     if (got.length) { Save.save(); UI.toast('RANK ROAD: ' + got.map((s) => Rank.text(s)).join(', '), 'gold'); Sfx.fanfare(2); }
     UI.show('ranks');
+  },
+  /** RANKED has two modes (owner, Nov 28 2026): TEAM (your MY CLUB team plays with you) and SOLO (you with random
+      teammates). One rank for both: the same RP, the same RANK ROAD */
+  openPick() {
+    const d = Save.data, tier = tierOf(d.rp), sz = Game.sizeFor('ranked'), me = mySlot(d);
+    $('rk-head').innerHTML = `<img class="px rk-badge" src="${badgeURL(tier)}" alt=""><div><h2>RANKED</h2><span class="label">${TIER_NAMES[tier]} · ${d.rp} RP · ${sz}V${sz} · ONE RANK FOR BOTH MODES</span><span class="rk-rp">WIN +25 RP · DRAW +5 · LOSS -15</span></div>`;
+    const faces = SQUAD_KEYS.map((k) => `<i class="rk-f" data-port="${k === me ? d.style : d.squad[k] || 'ROOKIE'}"${k === me ? ' data-me="1"' : ''}></i>`).join('');
+    $('rk-modes').innerHTML = `<button class="rk-mode team" type="button" data-rk="ranked"><span class="rk-tag">YOUR CLUB</span><b>RANKED TEAM</b><span class="rk-faces">${faces}</span><span class="rk-line">Your MY CLUB team plays with you. Rank them up, sub them on, win together.</span><span class="rk-ovr">TEAM OVR <em>${teamOvr(d)}</em></span><span class="btn blue rk-go">PLAY TEAM</span></button>`
+      + `<button class="rk-mode solo" type="button" data-rk="rankedsolo"><span class="rk-tag">JUST YOU</span><b>RANKED SOLO</b><span class="rk-faces"><i class="rk-f" data-port="${d.style}" data-me="1"></i><i class="rk-q">?</i><i class="rk-q">?</i><i class="rk-q">?</i></span><span class="rk-line">You with random teammates. No team to lean on: only your own skill counts.</span><span class="rk-ovr">YOUR RATING <em>${ovrLv(d, d.style, me)}</em></span><span class="btn rk-go">PLAY SOLO</span></button>`;
+    for (const el of document.querySelectorAll('#rk-modes .rk-f')) { const id = el.dataset.port, cv = portraitCanvas(id, 40, el.dataset.me ? Object.assign(lookFor(id, d.look), { sig: true }) : (d.squadLook || {})[id] ? Object.assign(lookFor(id, d.squadLook[id]), { sig: true }) : { sig: true }); cv.className = 'px rk-f'; el.replaceWith(cv); }
+    $('rk-pick').hidden = false;
   },
   render() {
     const d = Save.data, tier = tierOf(d.rp), nx = Rank.next(d), top = RANK_ROAD[RANK_ROAD.length - 1].rp;
@@ -14398,6 +14685,10 @@ const POSES = {
 /** a style's pose at time t, every joint filled in */
 function poseFor(styleId, t) { return Object.assign({}, POSE_REST, (POSES[styleId] || POSES.ROOKIE)(t)); }
 
+/* TEAM VIEW (owner, Nov 28 2026: "it should be clickable to view the entire team, then exit from that"): your five
+   starters in 3D, the captain at the front of a V, each in their own pose, with name plates over their heads (#tv-tags) */
+const TV_SPOTS = [[0, 0], [-1.55, 0.75], [1.55, 0.75], [-3.0, 1.6], [3.0, 1.6], [0, 2.2]]; // captain first, then the rest of the team
+const TV_FOV = 30;
 const Showcase = {
   p: null, key: '', hidePlayer: false, on: false, t: 0, turn: SHOW_FACE, turnTo: SHOW_FACE, drag: null, dragX: 0, rect: null, stageId: 'lob-stage', mode: 'lobby', spec: null, j: { i: 0, t: 0 }, sparkT: 0, css: '', loops: 0, pz: { on: false, t: 0, w: 0 },
   init() {
@@ -14488,6 +14779,7 @@ const Showcase = {
     return { dur: up + down, v0: SHOW_G * up };
   },
   update(dt) {
+    if (this.team) { this.teamTick(dt); return; }
     if (!this.on || !this.p) return;
     this.t += dt;
     if (this.spec && this.spec.celebrate) this.celebrate(dt); else if (this.mode !== 'lobby') this.idle(dt); else this.animate(dt);
@@ -14585,6 +14877,57 @@ const Showcase = {
       const ang = Math.random() * TAU, r = rand(0.6, 1.25);
       FX.glow.spawn(Math.cos(ang) * r, 0.1, Math.sin(ang) * r, 0, rand(0.5, 1.1), 0, rand(0.06, 0.12), rand(1.2, 2.2), col(p.aura), -0.02, 0.2, 0);
     }
+  },
+  /** TEAM VIEW: specs [{ style, look, number, gk, flow, name, captain }] in TV_SPOTS order (the captain first) */
+  teamOpen(specs) {
+    this.teamClose();
+    const d = Save.data, side = sideFor(d.club);
+    this.team = { t: 0, yaw: 0, list: specs.slice(0, TV_SPOTS.length).map((s, i) => {
+      let h = 3; for (const c of s.style) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      const p = new Player({ scene: World.scene, ball: { owner: null } }, { team: 0, role: s.gk ? 'GK' : 'ST', human: !!s.captain, style: s.style, flow: s.flow || null, look: s.look || {}, side, number: s.number, name: s.name || STYLES[s.style].name, skin: s.captain ? SKIN_TONES[d.tone] || SKIN_TONES[1] : SKIN_TONES[h % 5] });
+      p.P.root.visible = p.blob.visible = true;
+      return { p, s, x: TV_SPOTS[i][0], z: TV_SPOTS[i][1] };
+    }) };
+    if (this.p) this.p.P.root.visible = this.p.blob.visible = false;
+    this.group.visible = true; this.ball.visible = false; this.group.position.set(0, 0, 0);
+  },
+  teamClose() {
+    if (!this.team) return;
+    for (const e of this.team.list) e.p.dispose();
+    this.team = null; this.rect = null; this.ball.visible = true;
+    if (this.p) this.p.P.root.visible = this.p.blob.visible = this.on && !this.hidePlayer;
+    World.camera.clearViewOffset(); World.resize();
+  },
+  /** each starter in their pose, a slow camera drift (drag on the screen turns it a little), plates over the heads */
+  teamTick(dt) {
+    const T = this.team; T.t += dt;
+    for (const e of T.list) {
+      const p = e.p, P = p.P, q = poseFor(p.styleId, T.t + e.x * 0.7), yaw = Math.PI - e.x * 0.08;
+      q.by += Math.sin(T.t * 2.1 + e.x) * 0.012;
+      P.root.position.set(e.x, 0, e.z); P.root.rotation.y = yaw;
+      P.body.position.y = q.by; P.body.rotation.set(q.bx, 0, q.bz);
+      P.legL.rotation.set(q.lL, 0, q.lLz); P.legR.rotation.set(q.lR, 0, q.lRz);
+      P.armL.rotation.set(q.aL, 0, q.aLz); P.armR.rotation.set(q.aR, 0, q.aRz);
+      P.headP.rotation.set(q.hx, q.hy, 0); P.eyes.visible = !!p.flowId;
+      p.blob.position.set(e.x, 0.025, e.z); p.blob.scale.set(1, 1, 1);
+      if (p.flowId && FLOWS[p.flowId] && e.s.captain) FX.flow(p, p.flowId, dt * 0.6);
+    }
+    const lead = T.list[0];
+    if (lead) { this.ring.position.set(lead.x, 0.012, lead.z); this.ring.rotation.y += dt * 0.6; }
+    const cam = World.camera, W = window.innerWidth || 800, H = window.innerHeight || 600, asp = W / H;
+    const hw = Math.atan(Math.tan(TV_FOV * Math.PI / 360) * asp), D = clamp(Math.max(4.3 / Math.tan(hw), 1.9 / Math.tan(TV_FOV * Math.PI / 360)) * (asp > 1.9 ? 1.1 : 1), 6, 30);
+    T.yaw = damp(T.yaw, clamp(this.turnTo - SHOW_FACE_LOCKER, -0.5, 0.5), 4, dt);
+    const a = Math.PI + Math.sin(T.t * 0.18) * 0.07 + T.yaw, zc = 0.9;
+    cam.clearViewOffset(); cam.fov = TV_FOV;
+    cam.position.set(Math.sin(a) * D, 1.75 + Math.sin(T.t * 0.3) * 0.04, zc + Math.cos(a) * D);
+    cam.lookAt(0, asp < 1 ? 1.25 : asp > 1.9 ? 1.5 : 1.15, zc); // a wide, short screen: aim higher so the name plates clear the title
+    cam.updateProjectionMatrix();
+    const tags = $('tv-tags');
+    if (tags) T.list.forEach((e, i) => {
+      const el = tags.children[i]; if (!el) return;
+      e.p.P.headP.getWorldPosition(_v1); _v1.y += 0.75; _v1.project(cam);
+      el.style.left = ((_v1.x + 1) / 2 * 100).toFixed(2) + '%'; el.style.top = ((1 - _v1.y) / 2 * 100).toFixed(2) + '%';
+    });
   },
   /** fit the player into the stage box: distance from its height, then a lens shift onto its centre */
   frame() {
@@ -14714,25 +15057,30 @@ const StoryUI = {
 /* ---- 11_team.js ---- */
 /* =====================================================================
    TeamUI: MY CLUB (owner, Nov 2026: "the team system should be like [a big mobile football game] where you can have subs";
-   Nov 26: drag and drop, every character on the side, outfits; Nov 27: "you should see the captain of the team, then the
-   team at the side done properly, then the market, and a players locker room where you can customise every character, and
-   you should see the changes you made").
-   Three tabs, each with the 3D stage (Showcase in 'locker' mode, drag to turn) showing who you are looking at:
-   - SQUAD: your CAPTAIN (your own player) in 3D, the pitch with the five spots (SQUAD_SLOTS, a spot nobody was put in is
-     ROOKIE) and the bench of 3, and YOUR PLAYERS beside it. Drag any card onto a spot or the bench (cards on the pitch swap
-     places, back onto YOUR PLAYERS takes it off), or tap a spot and then a player.
-   - LOCKER ROOM: every character you have, the captain first; each one's number, hair, hair colour, face, boots, gloves,
-     extra, kit pattern and Flow (only what you own, always in the club's colours). The 3D model changes as you change it.
-     Squad characters: Save.data.squadLook; the captain: your own look (Save.data.look, flow, capNum).
-   - MARKET: today's characters for emeralds and the ones you sold (priced up), and selling yours (Market in 07_data.js).
-   In a match the pause menu's SUBS brings a bench character on for one of your bots (Match.subIn, SUBS_MAX a match).
+   Nov 26: drag and drop, every character on the side, outfits; Nov 27: the captain, the team at the side, the market and a
+   locker room; Nov 28: "the card designs are way too basic", "when I click customise bring them to the locker where there
+   is only the clothes selection", "customise every player with my things so everything is fair", "clickable to view the
+   entire team, then exit", "rank up your player if they have been playing for a long time", "subs are useless").
+   Three tabs, each with the 3D stage (Showcase in 'locker' mode, drag to turn):
+   - SQUAD: your CAPTAIN in 3D with a plate (rating, PLAYER RANK bar, VIEW PLAYER, CUSTOMISE), the pitch (tilted like a TV
+     camera, cards on top) with the five spots (SQUAD_SLOTS, a spot nobody was put in is ROOKIE), the bench with AUTO SUBS,
+     YOUR PLAYERS beside it. Drag any card onto a spot or the bench, or tap a spot and then a player. Tap the grass or VIEW
+     TEAM for the TEAM VIEW: the starters in 3D (Showcase.teamOpen), EXIT goes back.
+   - LOCKER ROOM: clothes only. Pick who (the captain first), then a slot, then a skin from YOUR collection: the same skins
+     for every player (owner: "everything is fair"). The 3D model changes at once.
+   - MARKET: today's characters as cards with prices, the 3D stage shows the one you pick, and selling yours.
+   VIEW PLAYER (#pv): the big card with its numbers, PLAYER RANK (Grow: XP from playing, RANK UP when the bar is full),
+   moves, shirt number and Flow, CUSTOMISE. In a match the pause menu's SUBS (Match.subIn) shows how tired everyone is.
    The story screen's small team still uses the story picker (#st-pick, StoryUI.openPick)
    ===================================================================== */
-const TM_SPOTS = { ST: [50, 16], WING: [17, 37], MID: [83, 37], DEF: [50, 58], GK: [50, 84] }; // where each spot's card sits on the pitch (%)
-const TM_OUTFIT = [['hair', 'HAIR'], ['color', 'HAIR COLOUR'], ['face', 'FACE'], ['boots', 'BOOTS'], ['gloves', 'GLOVES'], ['acc', 'EXTRA'], ['kit', 'KIT PATTERN']];
+const TM_SPOTS = { ST: [50, 9], WING: [17, 35], MID: [83, 35], DEF: [50, 59], GK: [50, 94] }; // each spot on the flat pitch (%), before the tilt
+const TM_OUTFIT = [['hair', 'HAIR'], ['color', 'HAIR COLOUR'], ['face', 'FACE'], ['boots', 'BOOTS'], ['gloves', 'GLOVES'], ['acc', 'EXTRA'], ['kit', 'KIT']];
 const TM_TABS = [['squad', 'SQUAD'], ['room', 'LOCKER ROOM'], ['market', 'MARKET']];
+/** a spot on the tilted pitch: further away (the top) is narrower, like a camera behind your goal */
+const tmProj = (xy) => [50 + (xy[0] - 50) * (0.76 + 0.24 * xy[1] / 100), 9 + xy[1] * 0.84];
+const TM_TILT = 22, TM_PERSP = 820; // the grass's tilt and perspective (must match .sq-grass in the CSS): layoutPitch stands the cards on it
 const TeamUI = {
-  from: 'lobby', subPick: null, sel: null, drag: null, tab: 'squad', who: null, mk: null,
+  from: 'lobby', subPick: null, sel: null, drag: null, tab: 'squad', who: null, mk: null, slot: 'hair', pvWho: null,
   tpl() {
     return `<section id="scr-team" class="screen sub-screen club" hidden>
       <div class="sub-wrap cl-wrap">
@@ -14740,33 +15088,40 @@ const TeamUI = {
           <div class="cl-tabs" role="tablist">${TM_TABS.map(([k, n]) => `<button class="cl-tab" type="button" role="tab" data-tab="${k}" id="cl-tab-${k}">${n}</button>`).join('')}</div>
           <div class="tm-ovr" id="tm-ovr"></div><span class="cl-em" id="cl-em"></span><button class="btn small" id="team-back" type="button">BACK</button></div>
         <section class="cl-body cl-squad" id="cl-squad">
-          <div class="cl-col cl-cap"><div class="cl-stage" id="cl-fit-squad" title="Drag to turn"><span class="label lk-drag">CAPTAIN · DRAG TO TURN</span></div><div class="cl-info panel" id="cl-capinfo"></div></div>
-          <div class="cl-col tm-left panel">
-            <div class="tm-pitch" id="tm-pitch"><i class="tm-half"></i><i class="tm-circle"></i><i class="tm-box1"></i><i class="tm-box2"></i></div>
-            <div class="tm-benchrow"><h3>BENCH</h3><div class="tm-bench" id="tm-bench"></div></div>
+          <div class="cl-col cl-cap"><div class="cl-stage" id="cl-fit-squad" title="Drag to turn"><span class="label lk-drag">CAPTAIN · DRAG TO TURN</span></div><div class="cl-info panel cp" id="cl-capinfo"></div></div>
+          <div class="cl-col sq-main">
+            <div class="sq-pitch" id="tm-pitch"><div class="sq-grass"><i class="tm-half"></i><i class="tm-circle"></i><i class="tm-box1"></i><i class="tm-box2"></i></div><button class="btn small sq-view" id="sq-view" type="button">VIEW TEAM</button></div>
+            <div class="sq-benchrow"><h3>BENCH</h3><div class="tm-bench" id="tm-bench"></div><button class="btn small sq-auto" id="sq-auto" type="button"></button></div>
           </div>
           <div class="cl-col tm-side panel">
             <div class="tm-sel" id="tm-sel"></div>
             <div class="tm-rhead"><h3>YOUR PLAYERS</h3><span class="tm-note" id="tm-rnote"></span></div>
             <div class="tm-roster" id="tm-roster"></div>
-            <p class="tm-note">In a match, the pause menu's SUBS brings the bench on (3 a match). The big number is the rating: 6 lower out of position.</p>
           </div>
         </section>
         <section class="cl-body cl-room" id="cl-room" hidden>
-          <div class="cl-col panel"><h3>YOUR PLAYERS</h3><div class="lr-list" id="lr-list"></div></div>
-          <div class="cl-col cl-mid"><div class="cl-stage" id="cl-fit-room" title="Drag to turn"><span class="label lk-drag">DRAG TO TURN</span></div></div>
-          <div class="cl-col panel lr-edit" id="lr-edit"></div>
+          <div class="cl-col panel"><h3>WHO</h3><div class="lr-list" id="lr-list"></div></div>
+          <div class="cl-col cl-mid"><div class="cl-stage" id="cl-fit-room" title="Drag to turn"><span class="label lk-drag">DRAG TO TURN</span></div><div class="lr-name" id="lr-name"></div></div>
+          <div class="cl-col panel lr-edit" id="lr-edit"><h3>CLOTHES</h3><div class="lr-slots" id="lr-slots" role="tablist"></div><div class="lr-grid" id="lr-grid"></div>
+            <p class="tm-note">Every player wears from the same collection: the skins you own. Get more from SPINS, GOALS and the RANK ROAD.</p><button class="btn small emerald" id="lr-spins" type="button">GET MORE SKINS</button></div>
         </section>
         <section class="cl-body cl-market" id="cl-market" hidden>
-          <div class="cl-col panel"><h3>FOR SALE TODAY</h3><p class="tm-note">A new list every day. Players you sell come back here, for more.</p><div class="mk-list" id="mk-buy"></div></div>
+          <div class="cl-col panel"><h3>FOR SALE TODAY</h3><p class="tm-note">A new list every day. Players you sell come back here, for more.</p><div class="mk-grid" id="mk-buy"></div></div>
           <div class="cl-col cl-mid"><div class="cl-stage" id="cl-fit-market" title="Drag to turn"><span class="label lk-drag">DRAG TO TURN</span></div><div class="cl-info panel" id="mk-info"></div></div>
           <div class="cl-col panel"><h3>SELL YOUR PLAYERS</h3><p class="tm-note">You get half their price. Story characters and your captain stay.</p><div class="mk-list" id="mk-sell"></div></div>
         </section>
       </div>
     </section>
+    <section id="tv" class="screen tv" hidden>
+      <div class="tv-stage" id="tv-stage" title="Drag to turn"></div><div class="tv-tags" id="tv-tags"></div>
+      <div class="tv-top" id="tv-top"></div>
+      <div class="tv-bot"><div class="tv-bench" id="tv-bench"></div><button class="btn blue" id="tv-close" type="button">EXIT</button></div>
+    </section>
+    <section id="pv" class="overlay" hidden><div class="dialog panel pv-box"><div class="pv-card" id="pv-card"></div><div class="pv-info" id="pv-info"></div><button class="btn small pv-x" id="pv-close" type="button">CLOSE</button></div></section>
     <section id="subs" class="overlay" hidden>
       <div class="dialog panel subs-box"><h2>SUBS</h2><p class="md-sub" id="subs-msg"></p>
         <div class="subs-cols"><div><h3>BENCH</h3><div class="subs-list" id="subs-bench"></div></div><div><h3>COMING OFF</h3><div class="subs-list" id="subs-on"></div></div></div>
+        <p class="tm-note">The bar on each card is how tired they are. Tired players are slower: fresh legs from the bench win games.</p>
         <button class="btn" id="subs-close" type="button">CLOSE</button></div>
     </section>`;
   },
@@ -14774,11 +15129,19 @@ const TeamUI = {
     const click = (id, fn) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.click(); fn(); });
     click('team-back', () => UI.show(this.from || 'lobby'));
     click('subs-close', () => { $('subs').hidden = true; });
+    click('pv-close', () => { $('pv').hidden = true; this.render(); });
+    click('tv-close', () => this.closeTeam());
+    click('sq-view', () => this.openTeam());
+    click('sq-auto', () => { const d = Save.data; d.autoSubs = d.autoSubs === false; Save.save(); this.render(); UI.toast(d.autoSubs ? 'AUTO SUBS ON: TIRED PLAYERS COME OFF BY THEMSELVES' : 'AUTO SUBS OFF: USE SUBS IN THE PAUSE MENU', 'gold'); });
+    click('lr-spins', () => UI.show('spins'));
+    window.addEventListener('resize', () => { if (UI.cur === 'team' && this.tab === 'squad') this.layoutPitch(); });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('tv').hidden) this.closeTeam(); else if (e.code === 'Escape' && !$('pv').hidden) { $('pv').hidden = true; this.render(); } });
     document.querySelector('#scr-team .cl-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; Sfx.click(); this.setTab(b.dataset.tab); });
-    // SQUAD: tap a spot, then one of your players
+    // SQUAD: tap a spot, then one of your players; tap the grass for the TEAM VIEW
     const pick = (e) => {
       if (this.dragged) { this.dragged = false; return; } // the click that ends a drag
-      const b = e.target.closest('[data-slot]'); if (!b) return;
+      const b = e.target.closest('[data-slot]');
+      if (!b) { if (e.currentTarget.id === 'tm-pitch' && !e.target.closest('button')) { Sfx.click(); this.openTeam(); } return; }
       Sfx.click(); this.sel = b.dataset.slot; this.render();
     };
     $('tm-pitch').addEventListener('click', pick); $('tm-bench').addEventListener('click', pick);
@@ -14792,15 +15155,22 @@ const TeamUI = {
       Sfx.click();
       if (b.id === 'tm-out') { TeamUI.assign(Save.data, this.sel, null); Save.save(); this.changed(); return; }
       if (b.dataset.room) { this.who = b.dataset.room; this.setTab('room'); }
+      if (b.dataset.pv) this.openPlayer(b.dataset.pv);
     });
-    $('cl-capinfo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Sfx.click(); if (b.id === 'cl-locker') UI.openLocker(); else { this.who = 'CAPTAIN'; this.setTab('room'); } });
-    // LOCKER ROOM: pick who, then change their outfit (the 3D model changes with it)
+    $('cl-capinfo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Sfx.click(); if (b.id === 'cl-player') this.openPlayer('CAPTAIN'); else if (b.id === 'cl-up') this.rankUp('CAPTAIN'); else { this.who = 'CAPTAIN'; this.setTab('room'); } });
+    // LOCKER ROOM: pick who, a slot, then a skin (the 3D model changes with it)
     $('lr-list').addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (!b) return; Sfx.click(); this.who = b.dataset.who; this.renderRoom(); });
-    $('lr-edit').addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
+    $('lr-slots').addEventListener('click', (e) => { const b = e.target.closest('[data-lslot]'); if (!b) return; Sfx.click(); this.slot = b.dataset.lslot; this.renderRoom(); });
+    $('lr-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-wear]'); if (!b) return; this.wear(this.slot, b.dataset.wear); });
+    // VIEW PLAYER: rank up, number, Flow, customise
+    $('pv').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.id === 'pv-close') return;
       Sfx.click();
-      if (b.id === 'lr-locker') { UI.openLocker(); return; }
-      if (b.dataset.num) this.setNum(+b.dataset.num); else if (b.dataset.of) this.cycle(b.dataset.of, +b.dataset.dir);
+      if (b.id === 'pv-up') this.rankUp(this.pvWho);
+      else if (b.dataset.num) this.setNum(+b.dataset.num, this.pvWho);
+      else if (b.dataset.flow !== undefined) this.setFlow(b.dataset.flow || null, this.pvWho);
+      else if (b.id === 'pv-clothes') { $('pv').hidden = true; this.who = this.pvWho; this.setTab('room'); }
+      else if (b.id === 'pv-locker') { $('pv').hidden = true; UI.openLocker(); }
     });
     // MARKET: tap a player to see them, BUY or SELL (a second tap to be sure)
     const mk = (e) => {
@@ -14808,8 +15178,8 @@ const TeamUI = {
       const [act, id] = b.dataset.mk.split(':');
       if (act === 'see') { Sfx.click(); this.mk = id; this.renderMarket(); return; }
       if (b.dataset.armed !== '1') { Sfx.click(); this.mk = id; this.renderMarket(); const nb = document.querySelector(`[data-mk="${act}:${id}"]`); if (nb) { nb.dataset.armed = '1'; nb.textContent = act === 'buy' ? 'TAP AGAIN TO BUY' : 'TAP AGAIN TO SELL'; } return; }
-      const d = Save.data, r = act === 'buy' ? Market.buy(d, id) : Market.sell(d, id);
-      if (r === true) { Sfx.coin(); Save.save(); UI.toast(act === 'buy' ? STYLES[id].name + ' JOINED YOUR CLUB' : 'SOLD ' + STYLES[id].name + ' FOR ' + Market.sellPrice(d, id) + ' EMERALDS', 'gold'); this.mk = act === 'buy' ? id : null; UI.renderLobby(); }
+      const d = Save.data, gets = act === 'sell' ? Market.sellPrice(d, id) : 0, r = act === 'buy' ? Market.buy(d, id) : Market.sell(d, id);
+      if (r === true) { Sfx.coin(); Save.save(); UI.toast(act === 'buy' ? STYLES[id].name + ' JOINED YOUR CLUB' : 'SOLD ' + STYLES[id].name + ' FOR ' + gets + ' EMERALDS', 'gold'); this.mk = act === 'buy' ? id : null; UI.renderLobby(); }
       else { Sfx.deny(); UI.toast(r, 'bad'); }
       this.render();
     };
@@ -14834,7 +15204,7 @@ const TeamUI = {
       const D = this.drag; if (!D || e.pointerId !== D.pid) return;
       if (!D.on) {
         if (Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 9) return;
-        D.on = true; D.ghost = D.el.cloneNode(true); D.ghost.className = D.el.className + ' tm-ghost'; D.ghost.removeAttribute('data-slot'); D.ghost.removeAttribute('data-drag');
+        D.on = true; D.ghost = D.el.cloneNode(true); D.ghost.className = D.el.className + ' tm-ghost'; D.ghost.removeAttribute('data-slot'); D.ghost.removeAttribute('data-drag'); D.ghost.style.left = D.ghost.style.top = '';
         document.body.appendChild(D.ghost); D.el.classList.add('dragging'); Sfx.click();
       }
       D.ghost.style.left = e.clientX + 'px'; D.ghost.style.top = e.clientY + 'px';
@@ -14891,44 +15261,68 @@ const TeamUI = {
   },
   /* ---------- outfits: a squad character's in Save.data.squadLook, the captain's is your own look ---------- */
   look(id) { const d = Save.data; d.squadLook = d.squadLook || {}; return d.squadLook[id] || (d.squadLook[id] = {}); },
-  /** a slot's choices: its free one first, then the skins you own */
+  /** 'CAPTAIN' or a character id -> the character */
+  idOf(who) { return who === 'CAPTAIN' ? Save.data.style : who; },
+  /** a slot's choices: the free ones first, then the skins you own (the same collection for everyone) */
   options(slot) {
     const d = Save.data, base = (SKIN_SLOTS.find((x) => x.id === slot) || {}).base;
-    return [base, ...Object.keys(SKINS).filter((k) => SKINS[k].slot === slot && k !== base && (SKINS[k].base || d.skins.includes(k)))].filter((k) => SKINS[k]);
+    return [base, ...Object.keys(SKINS).filter((k) => SKINS[k].slot === slot && k !== base && SKINS[k].base), ...Object.keys(SKINS).filter((k) => SKINS[k].slot === slot && !SKINS[k].base && d.skins.includes(k)).sort((a, b) => RARITIES.indexOf(SKINS[a].rarity) - RARITIES.indexOf(SKINS[b].rarity))].filter((k) => SKINS[k]);
   },
-  flows() { return [null, ...Save.data.flows.filter((f) => FLOWS[f])]; },
-  cycle(slot, dir) {
-    const d = Save.data, cap = this.who === 'CAPTAIN', id = cap ? d.style : this.who; if (!id || !STYLES[id]) return;
-    if (slot === 'flow') { const F = this.flows(), cur = cap ? d.flow || null : this.look(id).flow || null, k = F[(Math.max(0, F.indexOf(cur)) + dir + F.length) % F.length]; if (cap) d.flow = k; else if (k) this.look(id).flow = k; else delete this.look(id).flow; }
-    else {
-      const opts = this.options(slot), base = opts[0], cur = cap ? d.look[slot] || base : this.look(id)[slot] || base, k = opts[(Math.max(0, opts.indexOf(cur)) + dir + opts.length) % opts.length];
-      if (cap) d.look[slot] = k; else if (k === base) delete this.look(id)[slot]; else this.look(id)[slot] = k;
-    }
-    Save.save(); this.renderRoom(); if (cap) UI.renderLobby();
+  worn(who, slot) { const d = Save.data, base = this.options(slot)[0]; return (who === 'CAPTAIN' ? d.look[slot] : ((d.squadLook || {})[who] || {})[slot]) || base; },
+  /** LOCKER ROOM: put a skin from your collection on whoever is picked */
+  wear(slot, k) {
+    const d = Save.data, cap = this.who === 'CAPTAIN', id = this.idOf(this.who), opts = this.options(slot);
+    if (!id || !STYLES[id] || !opts.includes(k)) { Sfx.deny(); return; }
+    if (cap) d.look[slot] = k; else if (k === opts[0]) delete this.look(id)[slot]; else this.look(id)[slot] = k;
+    Sfx.equip ? Sfx.equip() : Sfx.click(); Save.save(); this.renderRoom(); if (cap) UI.renderLobby();
   },
-  setNum(dir) {
-    const d = Save.data, cap = this.who === 'CAPTAIN', id = cap ? d.style : this.who; if (!id) return;
+  setNum(dir, who) {
+    const d = Save.data, cap = who === 'CAPTAIN', id = this.idOf(who); if (!id) return;
     const n0 = cap ? d.capNum || 10 : this.look(id).n || 0;
     let n = n0 ? n0 + dir : dir > 0 ? 2 : 99;
     if (n > 99) n = 1; if (n < 1) n = 99;
     if (cap) d.capNum = n; else this.look(id).n = n;
-    Save.save(); this.renderRoom();
+    Save.save(); this.renderPlayer(); this.render(); // the 3D model behind wears the new number
   },
-  /** a player card: the rating, the spot, the face, the name (in its rarity colour) */
+  setFlow(f, who) {
+    const d = Save.data, cap = who === 'CAPTAIN', id = this.idOf(who); if (!id || (f && !d.flows.includes(f))) return;
+    if (cap) d.flow = f; else if (f) this.look(id).flow = f; else delete this.look(id).flow;
+    Save.save(); this.renderPlayer(); this.render(); if (cap) UI.renderLobby();
+  },
+  /** PLAYER RANKS: the bar is full, so up a rank (+1 rating) */
+  rankUp(who) {
+    const d = Save.data, id = this.idOf(who);
+    if (!Grow.up(d, id)) { Sfx.deny(); UI.toast('PLAY MORE MATCHES WITH ' + (STYLES[id] ? STYLES[id].name : 'THEM') + ' TO RANK THEM UP', 'bad'); return; }
+    Save.save(); Sfx.fanfare ? Sfx.fanfare(1) : Sfx.coin();
+    UI.toast(STYLES[id].name + ' RANKED UP TO ' + Grow.lv(d, id) + '! RATING ' + ovrLv(d, id, who === 'CAPTAIN' ? mySlot(d) : null), 'gold');
+    this.flash = id; setTimeout(() => { this.flash = null; }, 900);
+    if (!$('pv').hidden) this.renderPlayer(); this.render(); UI.renderLobby();
+  },
+  /** a player card: rating, position, the portrait on a foil in its rarity, the name plate, its rank; stats on big cards */
   card(id, slot, o = {}) {
-    const st = STYLES[id], bench = slot[0] === 'B', key = bench ? 'BENCH' : slot, ovr = st ? ovrOf(id, key) : 0, out = st && !bench && slot !== 'LIST' && st.role !== slot;
-    const pos = o.me ? 'YOU' : bench || slot === 'LIST' ? (st ? ROLES[st.role].name.slice(0, 3) : 'SUB') : slot === 'WING' ? 'WG' : slot;
-    const num = o.me ? Save.data.capNum || 10 : st && !o.filler && Save.data.squadLook && Save.data.squadLook[id] && Save.data.squadLook[id].n;
+    const d = Save.data, st = STYLES[id], bench = slot[0] === 'B', list = slot === 'LIST', key = bench || list ? null : slot;
+    const own = st && !o.filler, lv = own ? Grow.lv(d, id) : 1, ovr = st ? (own ? ovrLv(d, id, key) : ovrOf(id, key)) : 0, out = st && key && st.role !== key;
+    const pos = key ? (key === 'WING' ? 'WG' : key) : st ? (st.role === 'WING' ? 'WG' : st.role) : 'SUB';
+    const num = o.me ? d.capNum || 10 : own && d.squadLook && d.squadLook[id] && d.squadLook[id].n;
     const drag = st && !o.me && !o.attr && !o.filler ? ` data-drag="${id}"` : ''; // filler: ROOKIE in a spot nobody was put in (owner: never AUTO)
-    return `<button class="fc-card${o.me ? ' me' : ''}${st ? '' : ' empty'}${o.sel ? ' sel' : ''}${o.dim ? ' dim' : ''}" type="button" ${o.attr || `data-slot="${slot}"`}${drag} style="--rc:${st ? RARITY_HEX[st.rarity] : '#5a5f78'}${o.xy ? `;left:${o.xy[0]}%;top:${o.xy[1]}%` : ''}">
-      <span class="fc-ovr${out ? ' out' : ''}">${st ? ovr : bench ? '+' : '?'}</span><span class="fc-pos">${pos}</span>${num ? `<span class="fc-num">${num}</span>` : ''}<i class="fc-pt" data-port="${st ? id : ''}"${o.me ? ' data-me="1"' : ''}></i><b class="fc-name">${st ? st.name : bench ? 'EMPTY' : 'ROOKIE'}</b>${o.tag ? `<span class="fc-tag">${o.tag}</span>` : ''}</button>`;
+    const ready = own && !o.noUp && Grow.ready(d, id), xy = o.xy ? tmProj(o.xy) : null;
+    const cls = ['fc-card', 'pc', st ? (o.filler ? 'r-none' : 'r-' + st.rarity) : 'empty', o.me ? 'me' : '', o.sel ? 'sel' : '', o.dim ? 'dim' : '', o.big ? 'lg' : '', o.stats ? 'st' : '', this.flash === id ? 'pc-flash' : ''].filter(Boolean).join(' ');
+    const S = o.stats && st ? cardStats(id, lv) : null, SN = st && st.gk ? CARD_STATS_GK : CARD_STATS;
+    return `<button class="${cls}" type="button" ${o.attr || `data-slot="${slot}"`}${drag} style="--rc:${st ? RARITY_HEX[st.rarity] : '#5a5f78'}${xy ? `;left:${xy[0].toFixed(1)}%;top:${xy[1].toFixed(1)}%;--d:${(0.86 + 0.14 * o.xy[1] / 100).toFixed(3)}` : ''}">`
+      + `<span class="pc-tl"><b class="fc-ovr${out ? ' out' : ''}">${st ? ovr : bench ? '+' : '?'}</b><span class="fc-pos">${pos}</span></span>`
+      + (num ? `<span class="fc-num">${num}</span>` : '') + (o.me ? '<span class="pc-c" title="Captain">C</span>' : '')
+      + `<i class="fc-pt" data-port="${st ? id : ''}"${o.me ? ' data-me="1"' : ''}></i>`
+      + `<span class="pc-plate"><b class="fc-name">${st ? st.name : bench ? 'EMPTY' : 'ROOKIE'}</b>${own ? `<span class="pc-lv">LV ${lv}</span>` : ''}</span>`
+      + (S ? `<span class="pc-stats">${S.map((v, i) => `<i><em>${v}</em>${SN[i]}</i>`).join('')}</span>` : '')
+      + (o.energy != null ? `<span class="pc-en${o.energy < ENERGY_LOW ? ' low' : ''}"><i style="width:${Math.round(o.energy * 100)}%"></i></span>` : '')
+      + (o.tag ? `<span class="fc-tag">${o.tag}</span>` : '') + (ready ? '<span class="pc-up">RANK UP</span>' : '') + '</button>';
   },
   /** swap the placeholder of each card for its portrait (wearing their outfit; the captain wears your look) */
   ports(root) {
     const d = Save.data, L = d.squadLook || {};
     for (const el of root.querySelectorAll('.fc-pt')) {
-      const id = el.dataset.port, me = el.dataset.me === '1';
-      const cv = !id ? iconCanvas('smile', '#a4a9cf') : portraitCanvas(id, 56, me ? Object.assign(lookFor(id, d.look), { sig: true }) : L[id] ? Object.assign(lookFor(id, L[id]), { sig: true }) : { sig: true });
+      const id = el.dataset.port, me = el.dataset.me === '1', big = !!el.closest('.lg');
+      const cv = !id ? iconCanvas('smile', '#a4a9cf') : portraitCanvas(id, big ? 96 : 64, me ? Object.assign(lookFor(id, d.look), { sig: true, skin: SKIN_TONES[d.tone] }) : L[id] ? Object.assign(lookFor(id, L[id]), { sig: true }) : { sig: true });
       cv.className = 'px fc-face'; el.replaceWith(cv);
     }
   },
@@ -14937,6 +15331,11 @@ const TeamUI = {
   /** who the 3D stage shows, and where */
   stage(id, spec) { Showcase.setStage(id, 'locker'); Showcase.preview(spec); },
   specFor(id) { const L = (Save.data.squadLook || {})[id] || {}, gk = !!(STYLES[id] && STYLES[id].gk); return { style: id, flow: L.flow || null, look: squadLookIds(L), number: L.n || (gk ? 1 : 7), pos: gk ? 'GK' : 'ST' }; },
+  /** the PLAYER RANK bar: "RANK 3 · 140 / 240 XP" */
+  rankBar(id) {
+    const d = Save.data, g = Grow.of(d, id), max = g.lv >= GROW_MAX, need = Grow.need(g.lv);
+    return `<div class="pr"><span class="pr-lv"><small>RANK</small>${g.lv}</span><div class="pr-xp"><span class="label">${max ? 'TOP RANK' : Math.min(g.xp, need) + ' / ' + need + ' XP'}</span><div class="xpbar"><i style="width:${max ? 100 : Math.min(100, g.xp / need * 100).toFixed(1)}%"></i></div></div></div>`;
+  },
   render() {
     if (!$('tm-pitch')) return;
     const d = Save.data;
@@ -14949,44 +15348,98 @@ const TeamUI = {
     const d = Save.data, me = mySlot(d), st = STYLES[d.style];
     if (!this.sel || (this.sel[0] !== 'B' && !SQUAD_KEYS.includes(this.sel))) this.sel = SQUAD_KEYS.find((k) => k !== me) || 'ST';
     this.stage('cl-fit-squad', null); // the captain: your own player, as you look
-    $('cl-capinfo').innerHTML = `<span class="label">CAPTAIN · ${(SQUAD_SLOTS.find((x) => x[0] === me) || [0, me])[1]}</span><b class="cl-capname">${st.name}</b>`
-      + `<span class="cl-capline"><span class="rar" data-r="${st.rarity}">${st.rarity.toUpperCase()}</span> RATING ${ovrOf(d.style, me)} · #${d.capNum || 10} · ${d.flow && FLOWS[d.flow] ? 'FLOW ' + FLOWS[d.flow].name : 'NO FLOW'}</span>`
-      + `<span class="cl-moves">${st.abilities.map((a) => `<i>${esc(ABILITIES[a].name)}</i>`).join('')}</span>`
-      + `<span class="cl-btns"><button class="btn small blue" id="cl-custom" type="button">CUSTOMISE</button><button class="btn small" id="cl-locker" type="button">LOCKER</button></span>`;
+    const ready = Grow.ready(d, d.style);
+    $('cl-capinfo').innerHTML = `<div class="cp-head"><span class="cp-ovr">${ovrLv(d, d.style, me)}</span><div><span class="label">CAPTAIN · ${(SQUAD_SLOTS.find((x) => x[0] === me) || [0, me])[1]} · #${d.capNum || 10}</span><b class="cl-capname">${st.name}</b></div><span class="rar" data-r="${st.rarity}">${st.rarity.toUpperCase()}</span></div>`
+      + this.rankBar(d.style)
+      + `<span class="cl-capline">${d.flow && FLOWS[d.flow] ? 'FLOW ' + FLOWS[d.flow].name : 'NO FLOW'} · ${st.abilities.map((a) => esc(ABILITIES[a].name)).join(' · ')}</span>`
+      + `<span class="cl-btns">${ready ? '<button class="btn small gold pr-go" id="cl-up" type="button">RANK UP</button>' : ''}<button class="btn small blue" id="cl-custom" type="button">CUSTOMISE</button><button class="btn small" id="cl-player" type="button">VIEW PLAYER</button></span>`;
     const P = $('tm-pitch'); P.querySelectorAll('.fc-card').forEach((c) => c.remove());
-    P.insertAdjacentHTML('beforeend', SQUAD_KEYS.map((k) => (k === me ? this.card(d.style, k, { me: true, xy: TM_SPOTS[k], sel: this.sel === k }) : this.card(d.squad[k] || 'ROOKIE', k, { xy: TM_SPOTS[k], sel: this.sel === k, filler: !d.squad[k] }))).join(''));
+    const order = SQUAD_KEYS.slice().sort((a, b) => TM_SPOTS[a][1] - TM_SPOTS[b][1]); // far cards first, so near ones sit on top
+    P.insertAdjacentHTML('beforeend', order.map((k) => (k === me ? this.card(d.style, k, { me: true, xy: TM_SPOTS[k], sel: this.sel === k }) : this.card(d.squad[k] || 'ROOKIE', k, { xy: TM_SPOTS[k], sel: this.sel === k, filler: !d.squad[k] }))).join(''));
     $('tm-bench').innerHTML = [0, 1, 2].map((i) => this.card(d.squad.bench[i], 'B' + i, { sel: this.sel === 'B' + i })).join('');
+    $('sq-auto').innerHTML = `AUTO SUBS: <b>${d.autoSubs === false ? 'OFF' : 'ON'}</b>`; $('sq-auto').classList.toggle('on', d.autoSubs !== false);
+    this.layoutPitch();
     this.renderSel(d, me);
     const where = (id) => { const k = SQUAD_KEYS.find((x) => d.squad[x] === id); return k ? (k === 'WING' ? 'WG' : k) : (d.squad.bench || []).includes(id) ? 'BENCH' : ''; };
-    const key = this.sel[0] === 'B' ? 'BENCH' : this.sel, ids = this.roster(d).sort((a, b) => ovrOf(b, key) - ovrOf(a, key));
-    $('tm-roster').innerHTML = ids.map((id) => this.card(id, 'LIST', { attr: `data-pick="${id}" data-drag="${id}"`, dim: !this.fits(id, this.sel), tag: where(id) || (STYLES[id].gk ? 'KEEPER' : '') })).join('') || '<p class="tm-note">NO OTHER CHARACTERS YET. GET THEM FROM SPINS, THE MARKET AND STORY MODE.</p>';
+    const key = this.sel[0] === 'B' ? 'BENCH' : this.sel, ids = this.roster(d).sort((a, b) => ovrLv(d, b, key) - ovrLv(d, a, key));
+    $('tm-roster').innerHTML = ids.map((id) => this.card(id, 'LIST', { attr: `data-pick="${id}" data-drag="${id}"`, stats: true, dim: !this.fits(id, this.sel), tag: where(id) || (STYLES[id].gk ? 'KEEPER' : '') })).join('') || '<p class="tm-note">NO OTHER CHARACTERS YET. GET THEM FROM SPINS, THE MARKET AND STORY MODE.</p>';
     $('tm-rnote').textContent = ids.length + (ids.length === 1 ? ' PLAYER' : ' PLAYERS') + ' · DRAG ONE ONTO A SPOT';
     this.ports($('tm-pitch')); this.ports($('tm-bench')); this.ports($('tm-roster'));
   },
-  /** SQUAD: the spot you picked, in a line: who plays there, CUSTOMISE and TAKE OFF */
+  /** stand each pitch card on its spot of the tilted grass: the same sums as the CSS transform (perspective from the bottom
+      edge, then rotateX), on the grass's untransformed box; nearer cards are bigger (--d) */
+  layoutPitch() {
+    const P = $('tm-pitch'), G = P && P.querySelector('.sq-grass'); if (!G || !G.offsetWidth) return;
+    const gw = G.offsetWidth, gh = G.offsetHeight, gl = G.offsetLeft, gb = G.offsetTop + gh, th = TM_TILT * Math.PI / 180;
+    for (const c of P.querySelectorAll('.fc-card[data-slot]')) {
+      const xy = TM_SPOTS[c.dataset.slot]; if (!xy) continue;
+      const dd = (1 - xy[1] / 100) * gh, s = TM_PERSP / (TM_PERSP + dd * Math.sin(th));
+      c.style.left = (gl + gw / 2 + (xy[0] / 100 - 0.5) * gw * s).toFixed(1) + 'px'; c.style.top = (gb - dd * Math.cos(th) * s).toFixed(1) + 'px';
+      c.style.setProperty('--d', (0.72 + 0.28 * s).toFixed(3));
+    }
+  },
+  /** SQUAD: the spot you picked: who plays there, VIEW PLAYER, CUSTOMISE and TAKE OFF */
   renderSel(d, me) {
     const s = this.sel, nm = s[0] === 'B' ? 'BENCH ' + (+s.slice(1) + 1) : (SQUAD_SLOTS.find((x) => x[0] === s) || [0, s])[1], el = $('tm-sel'), id = this.at(d, s);
     if (s === me) { el.innerHTML = `<span class="label">${nm}</span><b>YOUR SPOT</b><span class="tm-note">Your captain plays here.</span>`; return; }
     if (!id) { el.innerHTML = `<span class="label">${nm}</span><b>${s[0] === 'B' ? 'EMPTY' : 'ROOKIE'}</b><span class="tm-note">${s[0] === 'B' ? 'Nobody here yet.' : 'ROOKIE plays here until you pick someone.'} Tap a player below or drag one here.</span>`; return; }
-    el.innerHTML = `<span class="label">${nm} · RATING ${ovrOf(id, s[0] === 'B' ? 'BENCH' : s)}</span><b>${STYLES[id].name}</b><span class="tm-selbtns"><button class="btn small blue" type="button" data-room="${id}">CUSTOMISE</button><button class="btn small" id="tm-out" type="button">TAKE OFF</button></span>`;
+    el.innerHTML = `<span class="label">${nm} · RATING ${ovrLv(d, id, s[0] === 'B' ? 'BENCH' : s)} · RANK ${Grow.lv(d, id)}${Grow.ready(d, id) ? ' · RANK UP READY' : ''}</span><b>${STYLES[id].name}</b><span class="tm-selbtns"><button class="btn small blue" type="button" data-pv="${id}">VIEW PLAYER</button><button class="btn small" type="button" data-room="${id}">CUSTOMISE</button><button class="btn small" id="tm-out" type="button">TAKE OFF</button></span>`;
   },
-  /* ---------- LOCKER ROOM ---------- */
+  /* ---------- VIEW PLAYER ---------- */
+  openPlayer(who) { this.pvWho = who; this.renderPlayer(); $('pv').hidden = false; },
+  renderPlayer() {
+    const d = Save.data, who = this.pvWho; if (!who || $('pv').hidden && !this.pvWho) return;
+    const cap = who === 'CAPTAIN', id = this.idOf(who), st = STYLES[id]; if (!st) return;
+    const g = Grow.of(d, id), ready = Grow.ready(d, id), max = g.lv >= GROW_MAX, slot = cap ? mySlot(d) : SQUAD_KEYS.find((k) => d.squad[k] === id) || null;
+    const L = cap ? null : (d.squadLook || {})[id] || {}, num = cap ? d.capNum || 10 : L.n || 0, fl = cap ? d.flow || null : L.flow || null;
+    $('pv-card').innerHTML = this.card(id, slot || 'LIST', { attr: 'data-pvcard="1"', big: true, stats: true, me: cap, noUp: true });
+    this.ports($('pv-card'));
+    const flows = [null].concat(d.flows.filter((f) => FLOWS[f]));
+    $('pv-info').innerHTML = `<span class="label">${cap ? 'CAPTAIN · YOU' : 'YOUR PLAYER'} · ${ROLES[st.role].name}</span><h2 class="pv-name">${st.name}</h2><span class="rar" data-r="${st.rarity}">${st.rarity.toUpperCase()}</span>
+      <div class="pv-rank">${this.rankBar(id)}<button class="btn small ${ready ? 'gold pr-go' : ''}" id="pv-up" type="button" ${ready ? '' : 'disabled'}>${max ? 'TOP RANK' : ready ? 'RANK UP' : 'KEEP PLAYING'}</button></div>
+      <p class="tm-note">XP comes from playing in your matches (subs for their minutes, goals too). Every rank: +1 rating, a little faster, harder shots.</p>
+      <div class="pv-set"><span class="label">NUMBER</span><button class="btn small" type="button" data-num="-1" aria-label="lower number">-</button><b class="tm-n">${num || 'ANY'}</b><button class="btn small" type="button" data-num="1" aria-label="higher number">+</button></div>
+      <div class="pv-set pv-flows"><span class="label">FLOW</span>${flows.map((f) => `<button class="btn small fl${(f || null) === fl ? ' on' : ''}" type="button" data-flow="${f || ''}" ${f ? `style="--fc:${FLOWS[f].color}"` : ''}>${f ? esc(FLOWS[f].name) : 'NO FLOW'}</button>`).join('')}</div>
+      <div class="cl-btns"><button class="btn small blue" id="pv-clothes" type="button">CUSTOMISE CLOTHES</button>${cap ? '<button class="btn small" id="pv-locker" type="button">CHANGE CHARACTER</button>' : ''}</div>
+      <h3>MOVES</h3><div class="pv-moves">${st.abilities.map((a) => `<div><b>${esc(ABILITIES[a].name)}</b><span>${esc(ABILITIES[a].desc || '')}</span></div>`).join('')}</div>`;
+  },
+  /* ---------- TEAM VIEW: the starters in 3D ---------- */
+  openTeam() {
+    const d = Save.data, me = mySlot(d), L = d.squadLook || {};
+    const keys = [me].concat(['WING', 'MID', 'ST', 'DEF', 'GK'].filter((k) => k !== me));
+    const specs = keys.map((k) => {
+      if (k === me) return { style: d.style, look: d.look, number: d.capNum || 10, gk: me === 'GK', flow: d.flow, captain: true, k };
+      const id = d.squad[k] || 'ROOKIE', sl = d.squad[k] ? L[id] || {} : {};
+      return { style: id, look: squadLookIds(sl), number: sl.n || (k === 'GK' ? 1 : 0) || 2 + SQUAD_KEYS.indexOf(k) * 4, gk: k === 'GK', flow: sl.flow || null, k, filler: !d.squad[k] };
+    });
+    $('scr-team').hidden = true; $('tv').hidden = false;
+    Showcase.setStage('tv-stage', 'locker'); Showcase.teamOpen(specs);
+    $('tv-top').innerHTML = `<i class="tv-crest" id="tv-crest"></i><div><span class="label">MY CLUB · ${SQUAD_KEYS.length} STARTERS</span><h2>${esc(TEAM_OF(d.club).full)}</h2></div><div class="tm-ovr"><span>TEAM OVR</span><b>${teamOvr(d)}</b></div>`;
+    const cr = crestCanvas(d.club, 56); cr.className = 'px tv-crest'; $('tv-crest').replaceWith(cr);
+    $('tv-tags').innerHTML = specs.map((s) => { const st = STYLES[s.style], own = !s.filler; return `<div class="tv-tag${s.captain ? ' cap' : ''}" style="--rc:${s.filler ? '#9aa0b8' : RARITY_HEX[st.rarity]}"><b>${own ? ovrLv(d, s.style, s.k) : ovrOf(s.style, s.k)}</b><span>${st.name}</span><em>${s.captain ? 'CAPTAIN' : (SQUAD_SLOTS.find((x) => x[0] === s.k) || [0, s.k])[1]}${own ? ' · LV ' + Grow.lv(d, s.style) : ''}</em></div>`; }).join('');
+    const bn = (d.squad.bench || []).filter((id) => STYLES[id]);
+    $('tv-bench').innerHTML = `<span class="label">BENCH</span>${bn.map((id) => `<span class="tv-b" style="--rc:${RARITY_HEX[STYLES[id].rarity]}">${STYLES[id].name} <em>${ovrLv(d, id)}</em></span>`).join('') || '<span class="tm-note">EMPTY</span>'}`;
+  },
+  closeTeam() {
+    if ($('tv').hidden) return;
+    Showcase.teamClose(); $('tv').hidden = true; $('scr-team').hidden = UI.cur !== 'team';
+    this.render();
+  },
+  /* ---------- LOCKER ROOM: clothes only ---------- */
   renderRoom() {
     const d = Save.data, ids = this.roster(d);
     if (!this.who || (this.who !== 'CAPTAIN' && !ids.includes(this.who))) this.who = 'CAPTAIN';
-    const cap = this.who === 'CAPTAIN', id = cap ? d.style : this.who, st = STYLES[id], L = cap ? null : (d.squadLook || {})[id] || {};
+    if (!TM_OUTFIT.some((x) => x[0] === this.slot)) this.slot = 'hair';
+    const cap = this.who === 'CAPTAIN', id = this.idOf(this.who), st = STYLES[id];
     this.stage('cl-fit-room', cap ? null : this.specFor(id));
-    $('lr-list').innerHTML = [`<button class="lr-row${cap ? ' on' : ''}" type="button" data-who="CAPTAIN" style="--rc:${RARITY_HEX[STYLES[d.style].rarity]}"><i class="fc-pt" data-port="${d.style}" data-me="1"></i><b>${STYLES[d.style].name}</b><span>CAPTAIN · YOU · #${d.capNum || 10}</span></button>`]
-      .concat(ids.map((x) => `<button class="lr-row${x === id && !cap ? ' on' : ''}" type="button" data-who="${x}" style="--rc:${RARITY_HEX[STYLES[x].rarity]}"><i class="fc-pt" data-port="${x}"></i><b>${STYLES[x].name}</b><span>${ROLES[STYLES[x].role].name}${(d.squadLook || {})[x] && d.squadLook[x].n ? ' · #' + d.squadLook[x].n : ''}</span></button>`)).join('');
+    const row = (w, x, sub, on) => `<button class="lr-row${on ? ' on' : ''}" type="button" data-who="${w}" style="--rc:${RARITY_HEX[STYLES[x].rarity]}"><i class="fc-pt" data-port="${x}"${w === 'CAPTAIN' ? ' data-me="1"' : ''}></i><b>${STYLES[x].name}</b><span>${sub}</span><em class="lr-lv">LV ${Grow.lv(d, x)}</em></button>`;
+    $('lr-list').innerHTML = [row('CAPTAIN', d.style, 'CAPTAIN · YOU', cap)].concat(ids.map((x) => row(x, x, ROLES[STYLES[x].role].name, x === id && !cap))).join('');
     this.ports($('lr-list'));
-    const cur = (slot) => (cap ? d.look[slot] : L[slot]) || this.options(slot)[0];
-    const row = ([slot, label]) => { const k = SKINS[cur(slot)]; return `<div class="tm-orow"><span class="label">${label}</span><button class="btn small" type="button" data-of="${slot}" data-dir="-1" aria-label="previous ${label.toLowerCase()}">&lt;</button><b>${k ? esc(k.name) : 'FREE'}</b><button class="btn small" type="button" data-of="${slot}" data-dir="1" aria-label="next ${label.toLowerCase()}">&gt;</button></div>`; };
-    const fl = cap ? d.flow : L.flow, num = cap ? d.capNum || 10 : L.n || 0;
-    $('lr-edit').innerHTML = `<div class="lr-who"><span class="label">${cap ? 'CAPTAIN · YOU' : ROLES[st.role].name}</span><b>${st.name}</b><span class="rar" data-r="${st.rarity}">${st.rarity.toUpperCase()}</span></div>
-      <div class="tm-outfit"><div class="tm-orow"><span class="label">NUMBER</span><button class="btn small" type="button" data-num="-1" aria-label="lower number">-</button><b class="tm-n">${num || 'ANY'}</b><button class="btn small" type="button" data-num="1" aria-label="higher number">+</button></div>
-      ${TM_OUTFIT.map(row).join('')}
-      <div class="tm-orow"><span class="label">FLOW</span><button class="btn small" type="button" data-of="flow" data-dir="-1" aria-label="previous flow">&lt;</button><b>${fl && FLOWS[fl] ? esc(FLOWS[fl].name) : 'NO FLOW'}</b><button class="btn small" type="button" data-of="flow" data-dir="1" aria-label="next flow">&gt;</button></div></div>
-      <p class="tm-note">You see every change on the model. Only skins and Flows you own; the club's colours stay.${cap ? ' Change your character itself in the LOCKER.' : ''}</p>${cap ? '<button class="btn small" id="lr-locker" type="button">OPEN LOCKER</button>' : ''}`;
+    $('lr-name').innerHTML = `<span class="label">${cap ? 'CAPTAIN · YOU' : ROLES[st.role].name}</span><b>${st.name}</b>`;
+    $('lr-slots').innerHTML = TM_OUTFIT.map(([s, n]) => `<button class="tab" type="button" role="tab" data-lslot="${s}" aria-selected="${s === this.slot}">${n}</button>`).join('');
+    const cur = this.worn(this.who, this.slot);
+    $('lr-grid').innerHTML = this.options(this.slot).map((k) => { const K = SKINS[k]; return `<button class="lcard lr-item" type="button" data-wear="${k}" aria-pressed="${k === cur}" style="--rc:${K.base ? '#5a5f78' : RARITY_HEX[K.rarity]}"><span class="art"><span class="cv" data-skin="${k}"></span><span class="nm">${esc(K.name)}</span></span>${k === cur ? '<span class="lr-on">WEARING</span>' : ''}</button>`; }).join('');
+    for (const el of document.querySelectorAll('#lr-grid .cv')) { const cv = skinCanvas(el.dataset.skin, 40); cv.className = 'px'; el.replaceWith(cv); }
   },
   /* ---------- MARKET ---------- */
   renderMarket() {
@@ -14994,29 +15447,31 @@ const TeamUI = {
     if (!this.mk || !(offers.some((o) => o.id === this.mk) || mine.includes(this.mk))) this.mk = (offers[0] || {}).id || mine[0] || null;
     const id = this.mk, st = id && STYLES[id];
     this.stage('cl-fit-market', st ? this.specFor(id) : null);
-    const row = (x, right) => `<div class="mk-row${x === id ? ' on' : ''}" style="--rc:${RARITY_HEX[STYLES[x].rarity]}"><button class="mk-see" type="button" data-mk="see:${x}"><i class="fc-pt" data-port="${x}"></i><b>${STYLES[x].name}</b><span><span class="rar" data-r="${STYLES[x].rarity}">${STYLES[x].rarity.toUpperCase()}</span> ${ROLES[STYLES[x].role].name} · ${ovrOf(x)}</span></button>${right}</div>`;
-    $('mk-buy').innerHTML = offers.map((o) => row(o.id, `<span class="mk-price"><img class="px" alt="" src="${iconURL('emerald')}">${o.price}${o.mine ? '<em>YOU SOLD THEM: PRICE UP</em>' : ''}</span>${d.styles.includes(o.id) ? '<span class="tm-note">YOURS</span>' : `<button class="btn small ${d.emeralds >= o.price ? 'emerald' : ''}" type="button" data-mk="buy:${o.id}" ${d.emeralds >= o.price ? '' : 'disabled'}>BUY</button>`}`)).join('') || '<p class="tm-note">NOTHING LEFT TODAY. COME BACK TOMORROW.</p>';
-    $('mk-sell').innerHTML = mine.map((x) => row(x, `<span class="mk-price"><img class="px" alt="" src="${iconURL('emerald')}">+${Market.sellPrice(d, x)}</span><button class="btn small" type="button" data-mk="sell:${x}">SELL</button>`)).join('') || '<p class="tm-note">NOBODY TO SELL: YOUR CAPTAIN AND STORY CHARACTERS STAY.</p>';
-    $('mk-info').innerHTML = st ? `<span class="label">${ROLES[st.role].name} · RATING ${ovrOf(id)}</span><b class="cl-capname">${st.name}</b><span class="cl-moves">${st.abilities.map((a) => `<i>${esc(ABILITIES[a].name)}</i>`).join('')}</span>` : '<span class="tm-note">PICK A PLAYER TO SEE THEM</span>';
+    $('mk-buy').innerHTML = offers.map((o) => `<div class="mk-row mk-offer${o.id === id ? ' on' : ''}">${this.card(o.id, 'LIST', { attr: `data-mk="see:${o.id}"`, stats: true, sel: o.id === id })}<span class="mk-price"><img class="px" alt="" src="${iconURL('emerald')}">${o.price}</span>${o.mine ? '<em class="mk-up">YOU SOLD THEM: PRICE UP</em>' : ''}${d.styles.includes(o.id) ? '<span class="tm-note">YOURS</span>' : `<button class="btn small ${d.emeralds >= o.price ? 'emerald' : ''}" type="button" data-mk="buy:${o.id}" ${d.emeralds >= o.price ? '' : 'disabled'}>${d.emeralds >= o.price ? 'BUY' : 'NEED ' + (o.price - d.emeralds)}</button>`}</div>`).join('') || '<p class="tm-note">NOTHING LEFT TODAY. COME BACK TOMORROW.</p>';
+    $('mk-sell').innerHTML = mine.map((x) => `<div class="mk-row${x === id ? ' on' : ''}" style="--rc:${RARITY_HEX[STYLES[x].rarity]}"><button class="mk-see" type="button" data-mk="see:${x}"><i class="fc-pt" data-port="${x}"></i><b>${STYLES[x].name}</b><span>${STYLES[x].rarity.toUpperCase()} · ${ovrLv(d, x)} · LV ${Grow.lv(d, x)}</span></button><span class="mk-price"><img class="px" alt="" src="${iconURL('emerald')}">+${Market.sellPrice(d, x)}</span><button class="btn small" type="button" data-mk="sell:${x}">SELL</button></div>`).join('') || '<p class="tm-note">NOBODY TO SELL: YOUR CAPTAIN AND STORY CHARACTERS STAY.</p>';
+    const off = offers.find((o) => o.id === id);
+    $('mk-info').innerHTML = st ? `<div class="cp-head"><span class="cp-ovr">${ovrLv(d, id)}</span><div><span class="label">${ROLES[st.role].name}${off ? ' · ' + off.price + ' EMERALDS' : d.styles.includes(id) ? ' · YOURS' : ''}</span><b class="cl-capname">${st.name}</b></div><span class="rar" data-r="${st.rarity}">${st.rarity.toUpperCase()}</span></div><span class="cl-moves">${st.abilities.map((a) => `<i>${esc(ABILITIES[a].name)}</i>`).join('')}</span><span class="tm-note">${esc(st.blurb || '')}</span>` : '<span class="tm-note">PICK A PLAYER TO SEE THEM</span>';
     this.ports($('mk-buy')); this.ports($('mk-sell'));
   },
   /** the story screen's small version: the five cards and the OVR */
   mini() {
     const d = Save.data, me = mySlot(d);
-    return `<div class="tm-mini">${SQUAD_KEYS.map((k) => (k === me ? this.card(d.style, k, { me: true }) : this.card(d.squad[k] || 'ROOKIE', k, { attr: `data-slot="${k}"` }))).join('')}</div>`;
+    return `<div class="tm-mini">${SQUAD_KEYS.map((k) => (k === me ? this.card(d.style, k, { me: true }) : this.card(d.squad[k] || 'ROOKIE', k, { attr: `data-slot="${k}"`, filler: !d.squad[k] }))).join('')}</div>`;
   },
-  /** SUBS in the pause menu: pick someone on the bench, then who comes off */
+  /** SUBS in the pause menu: pick someone on the bench, then who comes off (the bars show how tired they are) */
   openSubs() { this.subPick = null; $('subs-msg').textContent = ''; this.renderSubs(); $('subs').hidden = false; },
   renderSubs(keepMsg) {
     const m = Game.match; if (!m) return;
-    if (!keepMsg) $('subs-msg').textContent = m.subsLeft > 0 ? (this.subPick ? 'NOW PICK WHO COMES OFF' : 'PICK A PLAYER ON THE BENCH') + ' · ' + m.subsLeft + ' SUBS LEFT' : 'NO SUBS LEFT THIS MATCH';
-    $('subs-bench').innerHTML = m.bench.map((id) => this.card(id, 'B0', { attr: `data-sub="${id}"`, sel: this.subPick === id })).join('') || '<p class="tm-note">YOUR BENCH IS EMPTY. FILL IT IN MY CLUB.</p>';
-    const on = m.players.map((p, i) => [p, i]).filter(([p]) => p.team === m.human.team && !p.isHuman && !p.isGK);
-    $('subs-on').innerHTML = on.map(([p, i]) => this.card(p.styleId, SQUAD_OF[p.role] || 'MID', { attr: `data-off="${i}"` })).join('');
+    if (!keepMsg) $('subs-msg').textContent = m.subsLeft > 0 ? (this.subPick ? 'NOW PICK WHO COMES OFF' : 'PICK A PLAYER ON THE BENCH') + ' · ' + m.subsLeft + ' SUBS LEFT' + (m.autoSubs ? ' · AUTO SUBS ON' : '') : 'NO SUBS LEFT THIS MATCH';
+    $('subs-bench').innerHTML = m.bench.map((id) => this.card(id, 'B0', { attr: `data-sub="${id}"`, sel: this.subPick === id, energy: 1, tag: 'FRESH' })).join('') || '<p class="tm-note">YOUR BENCH IS EMPTY. FILL IT IN MY CLUB.</p>';
+    const on = m.players.map((p, i) => [p, i]).filter(([p]) => p.team === m.human.team && !p.isHuman && !p.isGK).sort((a, b) => a[0].energy - b[0].energy);
+    $('subs-on').innerHTML = on.map(([p, i]) => this.card(p.styleId, SQUAD_OF[p.role] || 'MID', { attr: `data-off="${i}"`, filler: !p.mine, energy: m.fatigue ? p.energy : null, tag: m.fatigue ? (p.energy < 0.35 ? 'TIRED' : p.energy < ENERGY_LOW ? 'TIRING' : '') : '' })).join('');
     $('subs-on').classList.toggle('off', !this.subPick || m.subsLeft <= 0);
     this.ports($('subs-bench')); this.ports($('subs-on'));
   },
 };
+/** a club's names for the TEAM VIEW */
+const TEAM_OF = (club) => { const c = CLUBS[club] || CLUBS.ROVERS; return { full: c.name, short: c.short }; };
 
 /* ---- 11_train.js ---- */
 /* =====================================================================
@@ -15068,7 +15523,7 @@ const UI = {
   init() {
     const app = $('app');
     // player labels sit under the touch buttons and the menus; the scoreboard and flash sit over everything
-    app.innerHTML = this.tplLobby() + this.tplSpins() + this.tplLocker() + this.tplHowto() + this.tplProfile() + this.tplPass() + this.tplGoals() + Net.tpl() + this.tplDaily() + this.tplModes() + StoryUI.tpl() + TeamUI.tpl() + TrainUI.tpl() + RankUI.tpl() + '<section id="friend-card" class="overlay" hidden><div class="dialog panel fc"><div class="fc-body"></div><button class="btn" id="fc-close" type="button">CLOSE</button></div></section>' + this.tplHud() + '<div id="labels"></div>' + this.tplCutin() + this.tplAwake() + this.tplIntro() + this.tplPause() + this.tplResults() + '<div id="scoreboard" class="panel" hidden></div><div id="outro" hidden><i class="ot-lines"></i><b id="ot-big"></b><span id="ot-sub"></span><span id="ot-star"></span><span class="ot-skip" id="ot-skip">SHOOT TO SKIP</span></div><div id="flash"></div>' + Net.chatPopTpl() + Net.invitePopTpl() + this.tplEmotes() + Admin.tpl();
+    app.innerHTML = this.tplLobby() + this.tplSpins() + this.tplLocker() + this.tplHowto() + this.tplProfile() + this.tplPass() + this.tplGoals() + Net.tpl() + this.tplDaily() + this.tplModes() + StoryUI.tpl() + TeamUI.tpl() + TrainUI.tpl() + RankUI.tpl() + Account.tplPop() + '<section id="friend-card" class="overlay" hidden><div class="dialog panel fc"><div class="fc-body"></div><button class="btn" id="fc-close" type="button">CLOSE</button></div></section>' + this.tplHud() + '<div id="labels"></div>' + this.tplCutin() + this.tplAwake() + this.tplIntro() + this.tplPause() + this.tplResults() + '<div id="scoreboard" class="panel" hidden></div><div id="outro" hidden><i class="ot-lines"></i><b id="ot-big"></b><span id="ot-sub"></span><span id="ot-star"></span><span class="ot-skip" id="ot-skip">SHOOT TO SKIP</span></div><div id="flash"></div>' + Net.chatPopTpl() + Net.invitePopTpl() + this.tplEmotes() + Admin.tpl();
     $('labels').style.pointerEvents = 'none'; $('scoreboard').style.pointerEvents = 'none'; $('outro').style.pointerEvents = 'none';
     for (let i = 0; i < 14; i++) { const d = document.createElement('div'); d.className = 'flabel'; d.hidden = true; $('labels').appendChild(d); this.labels.push({ el: d, p: null, t: 0, text: '', color: '' }); }
     this.ntags = []; for (let i = 0; i < 8; i++) { const d = document.createElement('div'); d.className = 'ntag'; d.hidden = true; $('labels').appendChild(d); this.ntags.push(d); } // online: a friend's name above their head
@@ -15096,6 +15551,7 @@ const UI = {
       <div class="topbar">
         <div class="left"><span class="chip">SEASON 1 &middot; VOXEL CUP</span><button class="btn small pass" id="go-tut" type="button" hidden><span><span class="tut-long">NEW? PLAY THE </span>TUTORIAL</span></button></div>
         <div class="right">
+          <button class="iconbtn acct" id="acct-chip" type="button" hidden></button>
           <button class="iconbtn cg-acct" id="cg-acct" type="button" hidden>LOG IN</button>
           <span class="emer" title="Emeralds"><img class="px" id="lob-em-ico" alt=""><span id="lob-em">0</span></span>
           <button class="iconbtn" id="btn-fs" type="button" hidden>FULLSCREEN</button>
@@ -15694,7 +16150,9 @@ const UI = {
   bind() {
     this.bindSounds();
     const click = (id, fn) => $(id).addEventListener('click', () => { Sfx.init(); Sfx.click(); fn(); });
-    click('go-ranked', () => Game.startMatch('ranked'));
+    click('go-ranked', () => RankUI.openPick()); // two modes: RANKED TEAM and RANKED SOLO
+    click('acct-chip', () => Account.openPop());
+    click('ap-close', () => { $('acct-pop').hidden = true; });
     click('go-quick', () => Game.startMatch('quick'));
     click('go-lawless', () => Game.startMatch('lawless'));
     click('go-modes', () => this.openModes());
@@ -15852,7 +16310,8 @@ const UI = {
     $('btn-gfx').textContent = 'GRAPHICS: ' + d.settings.quality.toUpperCase();
     const sz = Game.sizeFor('ranked'), qs = Game.sizeFor('quick'); // a new player's first matches are smaller, and the buttons say so
     $('quick-sub').textContent = 'QUICK MATCH · ' + qs + 'V' + qs;
-    $('rank-sub').textContent = TIER_NAMES[tier] + ' · ' + sz + 'V' + sz;
+    $('rank-sub').textContent = TIER_NAMES[tier] + ' · ' + sz + 'V' + sz; // (TEAM or SOLO is picked on the next screen: a longer line here wraps and pushes the menu down)
+    Account.chip();
     $('locker-sub').textContent = STYLES[d.style].name + (d.flow ? ' · ' + FLOWS[d.flow].name : '');
     $('bp-n').textContent = d.bp; // blueprints: earned on this screen's GOALS, spent in the Locker
     Daily.sync(d); $('go-daily').classList.toggle('ready', Daily.giftReady(d));
@@ -16247,7 +16706,8 @@ const UI = {
       $('r-rank').hidden = false;
     } else { $('r-rank').hidden = true; }
     const lv = levelOf(Save.data.xp);
-    $('r-xp').innerHTML = `<span class="label">${r.levelUp ? '<b class="lvup">LEVEL UP!</b> ' : ''}LEVEL ${lv.level} · +${r.xp || 0} XP</span><div class="xpbar"><i style="width:${(lv.into / lv.need * 100).toFixed(1)}%"></i></div>`;
+    $('r-xp').innerHTML = `<span class="label">${r.levelUp ? '<b class="lvup">LEVEL UP!</b> ' : ''}LEVEL ${lv.level} · +${r.xp || 0} XP</span><div class="xpbar"><i style="width:${(lv.into / lv.need * 100).toFixed(1)}%"></i></div>`
+      + (r.grew && r.grew.length ? `<div class="gr-res">${r.grew.slice(0, 6).map((g) => `<span class="${g.ready ? 'st-got' : 'label'}">${esc(STYLES[g.id].name)} +${g.xp} PLAYER XP${g.ready ? ' · RANK UP READY IN MY CLUB' : ''}</span>`).join('')}</div>` : ''); // PLAYER RANKS
     const P = r.pass || { xp: 0, challenges: [], tiers: [] }, pd = Save.data.pass;
     $('r-pass').innerHTML = `<span class="label">GAME PASS · TIER ${Pass.tier(Save.data)} / ${PASS_TIERS} · +${P.xp} XP${P.xp ? '' : (r.res === 'forfeit' || r.idle ? '' : ' (DO SOMETHING ON THE BALL TO EARN PASS XP)')}</span><div class="xpbar pass"><i style="width:${(pd.xp % PASS_TIER_XP) / PASS_TIER_XP * 100}%"></i></div>`
       + P.challenges.map((c) => `<span class="label pl-ch">CHALLENGE DONE: ${esc(c)}</span>`).join('') + P.tiers.map((t) => `<span class="label pl-tier">${esc(t)}</span>`).join('');
@@ -16728,8 +17188,8 @@ const Game = {
     const sd = Save.data, pos0 = sd.pos === 'GK' ? 'GK' : sd.pos && sd.posFor === sd.style ? sd.pos : roleSpot(sd.style);
     const pos = story && pos0 === 'GK' ? 'ST' : pos0; // STORY: you are the striker the story is about, never in goal (owner, Nov 26 2026)
     applyBallLook(); // your ball
-    const squad = story || !['tutorial', 'freekick', 'fkkeeper'].includes(mode) ? sd0.squad : null; // MY TEAM plays every offline match (not practice)
-    this.match = new Match(mode, skill, { size, role: pos, intro, story, away, squad: squad ? Object.assign({}, squad, { looks: sd0.squadLook || {} }) : null, capNum: sd0.capNum || 10 }); // a winger's team plays wide (Match.pickSetups)
+    const squad = story || !['tutorial', 'freekick', 'fkkeeper', 'rankedsolo'].includes(mode) ? sd0.squad : null; // MY TEAM plays every offline match (not practice; RANKED SOLO: random teammates)
+    this.match = new Match(mode, skill, { size, role: pos, intro, story, away, squad: squad ? Object.assign({}, squad, { looks: sd0.squadLook || {} }) : null, capNum: sd0.capNum || 10, growth: sd0.growth || {}, autoSubs: sd0.autoSubs !== false }); // a winger's team plays wide (Match.pickSetups)
     this.lastMode = mode; this.lastStory = story; this.storyNext = null; this.ended = false;
     Replay.reset(this.match);
     World.paintCrowd(TEAM[0], TEAM[1]); World.setTier(this.match.tier);
@@ -16845,6 +17305,7 @@ const Game = {
     const B = d.best;
     B.goals = Math.max(B.goals, hs.goals || 0); B.assists = Math.max(B.assists, hs.assists || 0);
     B.run = res === 'win' ? B.run + 1 : 0; B.streak = Math.max(B.streak, B.run); B.peakRp = Math.max(B.peakRp, d.rp);
+    const grew = !forfeit && !idle && (!fun || story) ? Grow.award(d, m.played || {}, m.len, res, m.goalsBy) : []; // PLAYER RANKS: XP for every character of yours that played
     const pass = Pass.award(d, m, earned, hs);
     const daily = Daily.award(d, m, earned, hs);
     const st = story && !forfeit ? Story.finish(d, story, m) : null;
@@ -16852,7 +17313,7 @@ const Game = {
     Save.save();
     this.state = 'results'; m.paused = true;
     Input.releaseLock();
-    UI.showResults({ rankGot, res, score: m.score.slice(), human: hs, earn, emeralds, ranked: m.cfg.ranked, rpBefore, rpAfter: d.rp, modeName: m.cfg.name + (!forfeit && m.result.battle ? ' · FREE KICK BATTLE ' + m.result.battle.join('-') : ''), xp, level: levelOf(d.xp).level, levelUp: levelOf(d.xp).level > lvBefore, pass, idle, noReward: !forfeit && (fun ? 'fun' : m.result.noReward), daily, goalsDone, story: st });
+    UI.showResults({ grew, rankGot, res, score: m.score.slice(), human: hs, earn, emeralds, ranked: m.cfg.ranked, rpBefore, rpAfter: d.rp, modeName: m.cfg.name + (!forfeit && m.result.battle ? ' · FREE KICK BATTLE ' + m.result.battle.join('-') : ''), xp, level: levelOf(d.xp).level, levelUp: levelOf(d.xp).level > lvBefore, pass, idle, noReward: !forfeit && (fun ? 'fun' : m.result.noReward), daily, goalsDone, story: st });
     if (st && st.first) Cutscene.story(story, 'outro'); // STORY: what happens after (a new teammate at the end of a chapter), over the results
     if (res === 'win') Sfx.fanfare(2);
     if (res === 'win' && !idle) Portal.happy();
@@ -16970,7 +17431,7 @@ window.EGO = {
   Game, World, Save, AI, Match, FX, TimeCtl, UI, Touch, Input, Cam, Cine, Showcase, Reveal, Replay, Net, Friends, Tips, BallCue, PadNav, Admin, unlockAll, ROOKIE_RAMP, rookieRamp, Account, Portal, Player, TEAM, rollRarity, poolFor,
   Goals, GOALS, BP_COST, SKIN_SLOTS, Sfx, Music, MUSIC_BPM, MUSIC_VOL,
   EMOTES, FK_TYPES, fkIdeal, FK_TOL, FKHud, ShotHud, CURVE_ANGLE, CURVE_MIN, TUT_STEPS, TutHud, CODES, GIFT_CODE, codeHash, redeemCode, codeTopUp,
-  StoryUI, Cutscene, Movie, STORY_FILMS, MV_PLACES, crestCanvas, RankUI, Rank, RANK_ROAD, Market, MKT_PRICE, TeamUI, TrainUI, Drill, DRILLS, LOGIN_REWARDS, Story, STORY, STORY_EVENTS, SQUAD_SLOTS, MODE_ART, CLUBS, CLUB_IDS, sideFor, matchSides, standTop, kitClash, STYLES, STYLE_IDS, GK_IDS, botStyle, ROLES, roleFits, roleSpot, AWAKEN_STORY, ABILITIES, Sfx, FLOWS, SKINS, Daily, DAILY_CHALLENGES, PITCH: F,
+  StoryUI, Cutscene, Movie, STORY_FILMS, MV_PLACES, crestCanvas, RankUI, Rank, RANK_ROAD, Market, MKT_PRICE, Grow, GROW_MAX, cardStats, ovrLv, ENERGY_LOW, AUTO_SUB_AT, TeamUI, TrainUI, Drill, DRILLS, LOGIN_REWARDS, Story, STORY, STORY_EVENTS, SQUAD_SLOTS, MODE_ART, CLUBS, CLUB_IDS, sideFor, matchSides, standTop, kitClash, STYLES, STYLE_IDS, GK_IDS, botStyle, ROLES, roleFits, roleSpot, AWAKEN_STORY, ABILITIES, Sfx, FLOWS, SKINS, Daily, DAILY_CHALLENGES, PITCH: F,
   /** run a full bot-vs-bot match off-screen and report what happened */
   /** teamD: [home skill, away skill] to pit two levels against each other, e.g. [0.2, 0.95] for Wood vs Obsidian */
   simulate(mode = 'quick', d = 0.5, seconds = 240, size = 0, teamD = null) {
