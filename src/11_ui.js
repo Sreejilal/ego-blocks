@@ -151,7 +151,7 @@ const UI = {
             ${row(key('ESC') + key('P'), 'Pause')}
             ${row(key('ENTER'), 'Watch the replay after a goal, a nutmeg or an ankle breaker. SAVE CLIP downloads it as a video')}
             ${row(key('ARROWS'), 'Turn the camera if the mouse cannot lock')}
-            ${row(key('V'), 'Switch player: you take over the teammate with the ball, or the one nearest it (SWITCH on a phone, R3 on a controller). In STORY matches you always play the teammate with the ball')}
+            ${row(key('V'), 'Switch player: you take over the teammate with the ball, or the one nearest it (SWITCH on a phone, R3 on a controller). When you pass, you play the teammate who gets it (Pass and switch in the pause menu). In STORY matches you always play the teammate with the ball')}
             ${row(key('H'), 'Switch camera: third person (behind you) or first person (your eyes). The camera button on a phone')}
             ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums. Pick with 1 to 9. Not while you have the ball')}
             ${row(key('J') + key('N'), 'Someone invited you: J joins their room, N says no thanks')}
@@ -584,6 +584,7 @@ const UI = {
           <span class="t-only">Button size</span><div class="seg t-only" id="set-btn"><button type="button" data-v="0.85">S</button><button type="button" data-v="1">M</button><button type="button" data-v="1.15">L</button></div>
           <span>Ball marker</span><div class="seg" id="set-ball"><button type="button" data-v="auto">AUTO</button><button type="button" data-v="on">ON</button><button type="button" data-v="off">OFF</button></div>
           <span>Aim assist</span><div class="seg" id="set-assist"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
+          <span>Pass and switch</span><div class="seg" id="set-pass"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
           <span>Chat</span><div class="seg" id="set-chat">${CHAT_SHOW.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}</div>
           <span>Cut-ins</span><div class="seg" id="set-cut"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
           <span>Sound</span><div class="seg" id="set-snd"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
@@ -752,6 +753,7 @@ const UI = {
     $('set-btn').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.btn = parseFloat(v) || 1; Save.save(); Touch.layout(); this.renderPause(); });
     $('set-ball').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.ballCue = v; Save.save(); this.renderPause(); });
     $('set-assist').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.assist = v === '1'; Save.save(); this.renderPause(); });
+    $('set-pass').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.passSwitch = v === '1'; const m = Game.match; if (m && !m.online && m.human && !m.autopilot) m.passSwitch = v === '1'; Save.save(); this.renderPause(); }); // PASS AND SWITCH: play whoever you pass to
     $('set-sl').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null || (v === '1') === !!Save.data.settings.shiftLock) return; Cam.toggleShiftLock(); this.renderPause(); });
     $('set-cam').addEventListener('click', (e) => { const v = e.target.dataset.v; if (!v || v === Save.data.settings.cam) return; Cam.toggle(); this.renderPause(); });
     $('set-fs').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.autoFs = v === '1'; Save.save(); if ((v === '1') !== Touch.isFs()) Touch.toggleFs(); });
@@ -1117,6 +1119,7 @@ const UI = {
     $('set-btn').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', Math.abs(parseFloat(b.dataset.v) - (s.btn || 1)) < 0.01));
     $('set-ball').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === (s.ballCue || 'auto')));
     $('set-assist').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === (s.assist !== false)));
+    $('set-pass').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === (s.passSwitch !== false)));
     const fs = Touch.fsAvailable();
     document.querySelectorAll('#scr-pause .fs-only').forEach((el) => { el.hidden = !fs; });
     $('set-fs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === Touch.isFs()));

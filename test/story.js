@@ -46,12 +46,32 @@ const toPlay = (m) => { for (let i = 0; i < 400 && m.phase !== 'play'; i++) m.up
   m.possess(h0, true); m.passTo(h0, mate);
   for (let i = 0; i < 240 && m.ball.owner !== mate; i++) { mate.mx = mate.mz = 0; m.update(STEP); if (m.ball.owner && m.ball.owner !== mate) break; }
   check('in a story match, you take control of the teammate you pass to', m.ball.owner === mate && m.human === mate && mate.isHuman && !h0.isHuman, { owner: m.ball.owner && m.ball.owner.role, human: m.human.role });
-  let err = null; try { for (let i = 0; i < 600; i++) m.update(STEP); } catch (e) { err = e.message; }
-  check('and the match plays on, the player you left run by the computer', !err && !h0.isHuman, err);
-  m = new G.Match('quick', 0.3, { size: 4, home: 'ROVERS', away, role: 'ST', length: 120 }); toPlay(m);
-  const q0 = m.human, qm = m.teams[0].find((p) => !p.isHuman && !p.isGK);
-  m.possess(q0, true); m.passTo(q0, qm); for (let i = 0; i < 240 && m.ball.owner !== qm; i++) { qm.mx = qm.mz = 0; m.update(STEP); if (m.ball.owner && m.ball.owner !== qm) break; }
-  check('outside story mode you stay yourself', m.human === q0, m.human.role);
+  let err = null, botT = 0, moved = 0; const at0 = h0.pos.clone(); // (a bot may pass back to them later: then you play them again)
+  try { for (let i = 0; i < 600; i++) { m.update(STEP); if (!h0.isHuman) { botT++; moved = Math.max(moved, Math.hypot(h0.pos.x - at0.x, h0.pos.z - at0.z)); } } } catch (e) { err = e.message; }
+  check('and the match plays on, the player you left run by the computer', !err && botT > 60 && moved > 0.5, { err, botT, moved: +moved.toFixed(1) });
+  // PASS AND SWITCH (owner, Nov 29 2026: "when I pass to the other player I should be able to control the other player")
+  const passRun = (o, from) => {
+    const mm = new G.Match('quick', 0.3, Object.assign({ size: 4, home: 'ROVERS', away, role: 'ST', length: 120 }, o)); toPlay(mm);
+    const a = from ? from(mm) : mm.human, b = mm.teams[0].find((p) => p !== a && !p.isHuman && !p.isGK);
+    b.pos.set(a.pos.x + (a.pos.x > 0 ? -6 : 6), 0, a.pos.z); b.vel.set(0, 0, 0); // close by, so the pass always arrives
+    mm.possess(a, true); mm.passTo(a, b); for (let i = 0; i < 240 && mm.ball.owner !== b; i++) { b.mx = b.mz = 0; mm.update(STEP); if (mm.ball.owner && mm.ball.owner !== b) break; }
+    return { mm, a, b, h: mm.human };
+  };
+  let P = passRun({}, (mm) => { mm.human.stats.goals = 1; return mm.human; });
+  const got = P.mm.ball.owner === P.b, ys = P.mm.youStats();
+  check('in every other match too, you take control of the teammate you pass to; the one you left plays on as a bot', got && P.mm.human === P.b && P.b.isHuman && !P.a.isHuman, { owner: P.mm.ball.owner && P.mm.ball.owner.role, human: P.mm.human.role });
+  P.b.stats.goals++; P.a.stats.goals += 5; const ys2 = P.mm.youStats(); P.mm.endMatch();
+  check('your goals and passes add up over everyone you played (not what they do as bots)', ys.goals === 1 && ys.passes === 1 && ys2.goals === 2 && P.mm.result.human.goals === 2, { ys, ys2, res: P.mm.result.human });
+  P = passRun({ passSwitch: false });
+  check('with Pass and switch OFF you stay yourself', P.mm.ball.owner === P.b && P.mm.human === P.a, P.mm.human.role);
+  P = passRun({}, (mm) => mm.teams[0].find((p) => !p.isHuman && !p.isGK));
+  const botPass = P.mm.ball.owner === P.b && P.mm.human === P.h && !P.b.isHuman;
+  P = passRun({ role: 'GK' });
+  check('a pass between two bots does not move you, and when you play in goal you stay in goal', botPass && P.mm.human === P.a && P.a.isGK && P.mm.ball.owner === P.b, { botPass, gk: P.mm.human.role });
+  const cm = new G.Match('quick', 0.3, { size: 4, home: 'ROVERS', away, role: 'ST', length: 120, squad: { ST: 'RAILGUN', MID: 'ENFORCER', DEF: 'BASTION', bench: ['ZENITH'] } }); toPlay(cm);
+  const cap = cm.human, other = cm.teams[0].find((p) => !p.isHuman && !p.isGK); cm.switchTo(other);
+  for (let i = 0; i < 900; i++) cm.update(STEP);
+  check('your captain never tires or gets subbed off while you play someone else', cm.fatigue && cap.cap && !cap.tires && cap.energy === 1 && cm.teams[0].includes(cap), { fatigue: cm.fatigue, tires: cap.tires, energy: cap.energy });
 
   // ---- LAWLESS blasters ----
   m = new G.Match('lawless', 0.5, { size: 3, home: 'ROVERS', away, role: 'ST', length: 120 }); toPlay(m);

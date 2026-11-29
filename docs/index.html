@@ -1741,7 +1741,7 @@ const Save = {
       stats: { played: 0, wins: 0, draws: 0, losses: 0, goals: 0, assists: 0, spins: 0, tackles: 0, ankles: 0, awakens: 0 },
       spunStyle: null, bp: 0, goalSteps: {}, tone: 1, fkBest: 0, codes: [], topUpOff: false, story: { done: [] }, squad: {}, squadLook: {}, growth: {}, autoSubs: true, rankGot: 0, market: { day: '', bought: [], sold: {}, listed: [] }, capNum: 10, tutorial: false, onboarded: false, tips: [], // topUpOff: START OVER was pressed, so the tester pack no longer refills everything by itself
       posFor: null, fid: '', friends: [], // fid: this device's friend id (random); friends: [{ f, n }] (the FRIENDS panel; kept here, so no account is needed)
-      name: '', account: null, settings: { mute: false, quality: 'auto', sens: 1, invertY: false, btn: 1, assist: true, cutins: true, server: '', chat: 'all', cam: 'third', camPicked: false, autoFs: true, shiftLock: false, sky: 'day', showOnline: true, invites: 'all', frOpen: null, music: true, ballCue: 'auto' },
+      name: '', account: null, settings: { mute: false, quality: 'auto', sens: 1, invertY: false, btn: 1, assist: true, cutins: true, server: '', chat: 'all', cam: 'third', camPicked: false, autoFs: true, shiftLock: false, sky: 'day', showOnline: true, invites: 'all', frOpen: null, music: true, ballCue: 'auto', passSwitch: true },
       howto: false,
       // outfit presets (owner, Nov 2026: "1 preset its like striker then goalie", up to 20, names typed by you): each has
       // a name n, a position and, once started, s = { style, flow, tone, look }. preset = the one you wear (-1: none)
@@ -1846,7 +1846,7 @@ const Save = {
     st.frOpen = typeof st.frOpen === 'boolean' ? st.frOpen : null; // the FRIENDS panel open or hidden (null: open on wide screens)
     out.fid = typeof out.fid === 'string' && /^[a-z0-9]{16}$/.test(out.fid) ? out.fid : Array.from({ length: 16 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
     out.friends = Array.isArray(out.friends) ? out.friends.filter((f) => f && typeof f.f === 'string' && /^[a-z0-9]{16}$/.test(f.f) && f.f !== out.fid).map((f) => ({ f: f.f, n: String(f.n || 'FRIEND').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 12) || 'FRIEND' })).slice(0, 60) : [];
-    st.camPicked = !!st.camPicked; st.cam = !st.camPicked ? 'third' : st.cam === 'third' ? 'third' : 'first'; st.autoFs = st.autoFs !== false; st.ballCue = ['auto', 'on', 'off'].includes(st.ballCue) ? st.ballCue : 'auto'; st.shiftLock = !!st.shiftLock; // third person until you pick (owner, Nov 2026: new players see their own player; V still switches)
+    st.camPicked = !!st.camPicked; st.cam = !st.camPicked ? 'third' : st.cam === 'third' ? 'third' : 'first'; st.autoFs = st.autoFs !== false; st.ballCue = ['auto', 'on', 'off'].includes(st.ballCue) ? st.ballCue : 'auto'; st.passSwitch = st.passSwitch !== false; st.shiftLock = !!st.shiftLock; // third person until you pick (owner, Nov 2026: new players see their own player; V still switches)
     out.account = out.account && typeof out.account === 'object' && typeof out.account.token === 'string' && typeof out.account.user === 'string' ? { user: out.account.user.slice(0, 12), token: out.account.token.slice(0, 128) } : null;
     out.name = String(out.name || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 12);
     if (!Array.isArray(out.styles)) out.styles = ['ROOKIE'];
@@ -6766,7 +6766,11 @@ class Match {
     this.fatigue = !this.online && !!opts.squad && !!this.human && !this.cfg.practice && !this.cfg.tutorial && !this.cfg.drill;
     this.autoSubs = this.fatigue && opts.autoSubs !== false; this.subAt = 0; this.subDue = 0; this.subDueT = 0; this.tiredTold = {};
     this.played = {}; this.goalsBy = {};
-    for (const p of this.players) { if (this.fatigue && !p.isGK) p.tires = true; this.grown(p); }
+    for (const p of this.players) { if (this.fatigue && !p.isGK && !p.cap) p.tires = true; this.grown(p); }
+    // PASS AND SWITCH (owner, Nov 29 2026: "when I pass to the other player I should be able to control the other player"):
+    // offline, the teammate you pass to is yours from the moment they get it (settings.passSwitch, ON at first)
+    this.passSwitch = !this.online && !this.autopilot && !!this.human && (opts.passSwitch !== undefined ? !!opts.passSwitch : !(Save.data && Save.data.settings && Save.data.settings.passSwitch === false));
+    this.you = {}; this.youFrom = this.human ? Object.assign({}, this.human.stats) : {}; // your numbers, added up over everyone you played (youStats)
     // whose PASS calls make teammates look up (the human; in a test match, a bot striker that calls like a human)
     this.caller = opts.caller ? this.teams[0].find((p) => p.role === leadRole(this.rolesFor(0))) : this.autopilot ? null : this.human;
     if (this.cfg.practice && this.human) this.startFreeKicks(); else if (this.cfg.tutorial && this.human) this.startTutorial(); else if (this.cfg.drill && this.human) this.startDrill(); else this.setupKickoff(0, true, !!opts.intro); // the intro (Game.beginIntro): no kickoff banner until it is over
@@ -6825,6 +6829,7 @@ class Match {
           p.speedMul = 1 + 0.045 * sk; p.fit = 1.1 - 0.25 * sk;
         }
         if (!net && (human || (sq && STYLES[sq]))) p.mine = true; // one of your own characters (your captain, MY CLUB): it earns PLAYER RANK XP
+        if (human && !net) p.cap = true; // your captain: never tires or comes off for a sub, even while you play someone else
         this.players.push(p); this.teams[team].push(p);
         if (net) { p.netId = net.id; this.humans.push(p); } else if (human) this.human = p;
       }
@@ -6881,6 +6886,7 @@ class Match {
     if (a.isGK === (a.role === 'GK') && b.isGK === (b.role === 'GK')) return;
     a.isGK = a.role === 'GK'; b.isGK = b.role === 'GK';
     [a.number, b.number] = [b.number, a.number];
+    if (this.fatigue) for (const q of [a, b]) q.tires = !q.isGK && !q.cap; // keepers never tire
     a.repaint(); b.repaint();
   }
   /** owner's rule (Nov 2026: "a bot just follows me around and I can't shoot"): once you are in their box, their outfield
@@ -7094,7 +7100,7 @@ class Match {
     const [a, b] = this.score;
     const humanTeam = this.human ? this.human.team : 0;
     const res = a === b ? 'draw' : ((a > b ? 0 : 1) === humanTeam ? 'win' : 'loss');
-    this.result = { res, score: [a, b], human: this.human ? Object.assign({}, this.human.stats) : null, players: this.players.map((p) => ({ netId: p.netId, feats: p.feats, name: p.name, team: p.team, number: p.number, style: p.styleId, role: p.role, isHuman: p.isHuman, stats: Object.assign({}, p.stats) })) };
+    this.result = { res, score: [a, b], human: this.human ? this.youStats() : null, players: this.players.map((p) => ({ netId: p.netId, feats: p.feats, name: p.name, team: p.team, number: p.number, style: p.styleId, role: p.role, isHuman: p.isHuman, stats: Object.assign({}, p.stats) })) };
     const H = this.heist;
     if (H && a !== b && H.cleaned == null) { // OMEGA CORES: the winners take every core the other team has left (the score stays)
       const w = a > b ? 0 : 1; H.v[w].push(...H.v[1 - w]); H.v[1 - w] = []; H.cleaned = 1 - w; H.rest = true;
@@ -7287,7 +7293,8 @@ class Match {
       }
     }
     if (p.isGK && this.inOwnBox(p)) { b.held = true; p.setState('hold'); p.ai.holdT = rand(0.8, 1.4); }
-    if (this.story && !this.online && !this.drill && this.human && p.team === this.human.team && p !== this.human && !p.isGK) this.switchTo(p); // STORY: you always play the teammate with the ball (a pass, a tackle, an interception)
+    const h = this.human, yours = !this.online && !this.drill && !this.fk && !this.tut && h && p.team === h.team && p !== h && !p.isGK;
+    if (yours && (this.story || (this.passSwitch && !this.autopilot && !h.isGK && k && k.type === 'pass' && k.by === h))) this.switchTo(p); // STORY: you always play the teammate with the ball (a pass, a tackle, an interception); elsewhere the one you passed to (not when you play in goal)
     if (!silent) Sfx.touch();
     if (p.fx.skyTrap > 0 && b.pos.y > 1.2) { p.fx.skyTrap = 0; p.fx.hang = 0.45; if (!p.onGround) p.vel.y = Math.max(p.vel.y, 0); FX.ring(b.pos.x, b.pos.y, b.pos.z, p.aura, 0.9, 16); this.label(p, 'TRAPPED', p.aura); Sfx.zap(); }
   }
@@ -8378,6 +8385,7 @@ class Match {
   switchTo(p) {
     const h = this.human;
     if (!h || p === h || p.team !== h.team) return;
+    this.youAdd(h); this.youFrom = Object.assign({}, p.stats); // what you did as them stays yours
     h.isHuman = false; h.charging = false; h.charge = 0; h.passHold = 0; h.shotBuffer = null; h.mx = h.mz = 0; h.callT = 0;
     if (h.ai) h.ai.wantShot = null;
     p.isHuman = true; p.charging = false; if (p.ai) p.ai.wantShot = null;
@@ -8385,6 +8393,13 @@ class Match {
     this.label(p, 'YOU', '#ffcb3d', 1.2);
     Hud.switched(p);
     if (this.ball.owner === p && !this.online) TimeCtl.slowMo(SWITCH_SLOW, 0.35); // you take over the one with the ball: a moment to see where you are (owner, Nov 26 2026: only then)
+  }
+  /** your goals, assists, shots... while you played each player (you can switch many times in a match) */
+  youAdd(h) { for (const k in h.stats) this.you[k] = (this.you[k] || 0) + h.stats[k] - (this.youFrom[k] || 0); }
+  youStats() {
+    const o = Object.assign({}, this.you), h = this.human;
+    if (h) for (const k in h.stats) o[k] = (o[k] || 0) + h.stats[k] - (this.youFrom[k] || 0);
+    return o;
   }
   /* ---------- TRAINING drills (DRILLS in 07_data.js) ---------- */
   startDrill() {
@@ -15706,7 +15721,7 @@ const UI = {
             ${row(key('ESC') + key('P'), 'Pause')}
             ${row(key('ENTER'), 'Watch the replay after a goal, a nutmeg or an ankle breaker. SAVE CLIP downloads it as a video')}
             ${row(key('ARROWS'), 'Turn the camera if the mouse cannot lock')}
-            ${row(key('V'), 'Switch player: you take over the teammate with the ball, or the one nearest it (SWITCH on a phone, R3 on a controller). In STORY matches you always play the teammate with the ball')}
+            ${row(key('V'), 'Switch player: you take over the teammate with the ball, or the one nearest it (SWITCH on a phone, R3 on a controller). When you pass, you play the teammate who gets it (Pass and switch in the pause menu). In STORY matches you always play the teammate with the ball')}
             ${row(key('H'), 'Switch camera: third person (behind you) or first person (your eyes). The camera button on a phone')}
             ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums. Pick with 1 to 9. Not while you have the ball')}
             ${row(key('J') + key('N'), 'Someone invited you: J joins their room, N says no thanks')}
@@ -16139,6 +16154,7 @@ const UI = {
           <span class="t-only">Button size</span><div class="seg t-only" id="set-btn"><button type="button" data-v="0.85">S</button><button type="button" data-v="1">M</button><button type="button" data-v="1.15">L</button></div>
           <span>Ball marker</span><div class="seg" id="set-ball"><button type="button" data-v="auto">AUTO</button><button type="button" data-v="on">ON</button><button type="button" data-v="off">OFF</button></div>
           <span>Aim assist</span><div class="seg" id="set-assist"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
+          <span>Pass and switch</span><div class="seg" id="set-pass"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
           <span>Chat</span><div class="seg" id="set-chat">${CHAT_SHOW.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}</div>
           <span>Cut-ins</span><div class="seg" id="set-cut"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
           <span>Sound</span><div class="seg" id="set-snd"><button type="button" data-v="1">ON</button><button type="button" data-v="0">OFF</button></div>
@@ -16307,6 +16323,7 @@ const UI = {
     $('set-btn').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.btn = parseFloat(v) || 1; Save.save(); Touch.layout(); this.renderPause(); });
     $('set-ball').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.ballCue = v; Save.save(); this.renderPause(); });
     $('set-assist').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.assist = v === '1'; Save.save(); this.renderPause(); });
+    $('set-pass').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.passSwitch = v === '1'; const m = Game.match; if (m && !m.online && m.human && !m.autopilot) m.passSwitch = v === '1'; Save.save(); this.renderPause(); }); // PASS AND SWITCH: play whoever you pass to
     $('set-sl').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null || (v === '1') === !!Save.data.settings.shiftLock) return; Cam.toggleShiftLock(); this.renderPause(); });
     $('set-cam').addEventListener('click', (e) => { const v = e.target.dataset.v; if (!v || v === Save.data.settings.cam) return; Cam.toggle(); this.renderPause(); });
     $('set-fs').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v == null) return; Save.data.settings.autoFs = v === '1'; Save.save(); if ((v === '1') !== Touch.isFs()) Touch.toggleFs(); });
@@ -16672,6 +16689,7 @@ const UI = {
     $('set-btn').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', Math.abs(parseFloat(b.dataset.v) - (s.btn || 1)) < 0.01));
     $('set-ball').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === (s.ballCue || 'auto')));
     $('set-assist').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === (s.assist !== false)));
+    $('set-pass').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === (s.passSwitch !== false)));
     const fs = Touch.fsAvailable();
     document.querySelectorAll('#scr-pause .fs-only').forEach((el) => { el.hidden = !fs; });
     $('set-fs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === '1') === Touch.isFs()));
@@ -17318,7 +17336,7 @@ const Game = {
       return;
     }
     const res = forfeit ? 'forfeit' : m.result.res;
-    const hs = forfeit ? (m.human ? Object.assign({}, m.human.stats) : { goals: 0, assists: 0, shots: 0, tackles: 0 }) : (m.result.human || { goals: 0, assists: 0, shots: 0, tackles: 0 });
+    const hs = forfeit ? (m.human ? (m.youStats ? m.youStats() : Object.assign({}, m.human.stats)) : { goals: 0, assists: 0, shots: 0, tackles: 0 }) : (m.result.human || { goals: 0, assists: 0, shots: 0, tackles: 0 });
     const story = m.story && !m.online ? m.story : null; // STORY: its own rewards instead (Story.finish)
     const fun = !forfeit && !m.online && (!m.cfg.rewards || !!story); // offline King of the Hill, Volleys and Duels are just for fun
     const idle = !forfeit && !!(m.result.idle || m.result.noReward || fun); // online: a bot played for you, or they were far below your rank: nothing

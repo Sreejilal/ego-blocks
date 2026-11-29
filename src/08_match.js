@@ -73,7 +73,11 @@ class Match {
     this.fatigue = !this.online && !!opts.squad && !!this.human && !this.cfg.practice && !this.cfg.tutorial && !this.cfg.drill;
     this.autoSubs = this.fatigue && opts.autoSubs !== false; this.subAt = 0; this.subDue = 0; this.subDueT = 0; this.tiredTold = {};
     this.played = {}; this.goalsBy = {};
-    for (const p of this.players) { if (this.fatigue && !p.isGK) p.tires = true; this.grown(p); }
+    for (const p of this.players) { if (this.fatigue && !p.isGK && !p.cap) p.tires = true; this.grown(p); }
+    // PASS AND SWITCH (owner, Nov 29 2026: "when I pass to the other player I should be able to control the other player"):
+    // offline, the teammate you pass to is yours from the moment they get it (settings.passSwitch, ON at first)
+    this.passSwitch = !this.online && !this.autopilot && !!this.human && (opts.passSwitch !== undefined ? !!opts.passSwitch : !(Save.data && Save.data.settings && Save.data.settings.passSwitch === false));
+    this.you = {}; this.youFrom = this.human ? Object.assign({}, this.human.stats) : {}; // your numbers, added up over everyone you played (youStats)
     // whose PASS calls make teammates look up (the human; in a test match, a bot striker that calls like a human)
     this.caller = opts.caller ? this.teams[0].find((p) => p.role === leadRole(this.rolesFor(0))) : this.autopilot ? null : this.human;
     if (this.cfg.practice && this.human) this.startFreeKicks(); else if (this.cfg.tutorial && this.human) this.startTutorial(); else if (this.cfg.drill && this.human) this.startDrill(); else this.setupKickoff(0, true, !!opts.intro); // the intro (Game.beginIntro): no kickoff banner until it is over
@@ -132,6 +136,7 @@ class Match {
           p.speedMul = 1 + 0.045 * sk; p.fit = 1.1 - 0.25 * sk;
         }
         if (!net && (human || (sq && STYLES[sq]))) p.mine = true; // one of your own characters (your captain, MY CLUB): it earns PLAYER RANK XP
+        if (human && !net) p.cap = true; // your captain: never tires or comes off for a sub, even while you play someone else
         this.players.push(p); this.teams[team].push(p);
         if (net) { p.netId = net.id; this.humans.push(p); } else if (human) this.human = p;
       }
@@ -188,6 +193,7 @@ class Match {
     if (a.isGK === (a.role === 'GK') && b.isGK === (b.role === 'GK')) return;
     a.isGK = a.role === 'GK'; b.isGK = b.role === 'GK';
     [a.number, b.number] = [b.number, a.number];
+    if (this.fatigue) for (const q of [a, b]) q.tires = !q.isGK && !q.cap; // keepers never tire
     a.repaint(); b.repaint();
   }
   /** owner's rule (Nov 2026: "a bot just follows me around and I can't shoot"): once you are in their box, their outfield
@@ -401,7 +407,7 @@ class Match {
     const [a, b] = this.score;
     const humanTeam = this.human ? this.human.team : 0;
     const res = a === b ? 'draw' : ((a > b ? 0 : 1) === humanTeam ? 'win' : 'loss');
-    this.result = { res, score: [a, b], human: this.human ? Object.assign({}, this.human.stats) : null, players: this.players.map((p) => ({ netId: p.netId, feats: p.feats, name: p.name, team: p.team, number: p.number, style: p.styleId, role: p.role, isHuman: p.isHuman, stats: Object.assign({}, p.stats) })) };
+    this.result = { res, score: [a, b], human: this.human ? this.youStats() : null, players: this.players.map((p) => ({ netId: p.netId, feats: p.feats, name: p.name, team: p.team, number: p.number, style: p.styleId, role: p.role, isHuman: p.isHuman, stats: Object.assign({}, p.stats) })) };
     const H = this.heist;
     if (H && a !== b && H.cleaned == null) { // OMEGA CORES: the winners take every core the other team has left (the score stays)
       const w = a > b ? 0 : 1; H.v[w].push(...H.v[1 - w]); H.v[1 - w] = []; H.cleaned = 1 - w; H.rest = true;
@@ -594,7 +600,8 @@ class Match {
       }
     }
     if (p.isGK && this.inOwnBox(p)) { b.held = true; p.setState('hold'); p.ai.holdT = rand(0.8, 1.4); }
-    if (this.story && !this.online && !this.drill && this.human && p.team === this.human.team && p !== this.human && !p.isGK) this.switchTo(p); // STORY: you always play the teammate with the ball (a pass, a tackle, an interception)
+    const h = this.human, yours = !this.online && !this.drill && !this.fk && !this.tut && h && p.team === h.team && p !== h && !p.isGK;
+    if (yours && (this.story || (this.passSwitch && !this.autopilot && !h.isGK && k && k.type === 'pass' && k.by === h))) this.switchTo(p); // STORY: you always play the teammate with the ball (a pass, a tackle, an interception); elsewhere the one you passed to (not when you play in goal)
     if (!silent) Sfx.touch();
     if (p.fx.skyTrap > 0 && b.pos.y > 1.2) { p.fx.skyTrap = 0; p.fx.hang = 0.45; if (!p.onGround) p.vel.y = Math.max(p.vel.y, 0); FX.ring(b.pos.x, b.pos.y, b.pos.z, p.aura, 0.9, 16); this.label(p, 'TRAPPED', p.aura); Sfx.zap(); }
   }
@@ -1685,6 +1692,7 @@ class Match {
   switchTo(p) {
     const h = this.human;
     if (!h || p === h || p.team !== h.team) return;
+    this.youAdd(h); this.youFrom = Object.assign({}, p.stats); // what you did as them stays yours
     h.isHuman = false; h.charging = false; h.charge = 0; h.passHold = 0; h.shotBuffer = null; h.mx = h.mz = 0; h.callT = 0;
     if (h.ai) h.ai.wantShot = null;
     p.isHuman = true; p.charging = false; if (p.ai) p.ai.wantShot = null;
@@ -1692,6 +1700,13 @@ class Match {
     this.label(p, 'YOU', '#ffcb3d', 1.2);
     Hud.switched(p);
     if (this.ball.owner === p && !this.online) TimeCtl.slowMo(SWITCH_SLOW, 0.35); // you take over the one with the ball: a moment to see where you are (owner, Nov 26 2026: only then)
+  }
+  /** your goals, assists, shots... while you played each player (you can switch many times in a match) */
+  youAdd(h) { for (const k in h.stats) this.you[k] = (this.you[k] || 0) + h.stats[k] - (this.youFrom[k] || 0); }
+  youStats() {
+    const o = Object.assign({}, this.you), h = this.human;
+    if (h) for (const k in h.stats) o[k] = (o[k] || 0) + h.stats[k] - (this.youFrom[k] || 0);
+    return o;
   }
   /* ---------- TRAINING drills (DRILLS in 07_data.js) ---------- */
   startDrill() {

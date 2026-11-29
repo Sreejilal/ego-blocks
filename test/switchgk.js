@@ -31,6 +31,20 @@ process.on('unhandledRejection', (e) => { console.log(results.join('\n')); conso
     return { noBall, withBall, scale };
   });
   check('switching to a teammate without the ball: no slow motion; to the one with the ball: a moment of slow motion', sw.noBall === 0 && sw.withBall > 0.2 && sw.scale < 0.6, sw);
+  // PASS AND SWITCH (owner, Nov 29 2026): a pause menu row turns it off and on, in the match too; the menu still fits
+  const ps = await page.evaluate(async () => {
+    const G = EGO.Game, S = EGO.Save.data.settings; G.startMatch('quick', { noIntro: true }); G.manual = true; G.stepManual(2, false);
+    const m = G.match, r = { start: m.passSwitch, saved: S.passSwitch };
+    G.pause(); await new Promise((f) => setTimeout(f, 300));
+    const row = document.getElementById('set-pass'), on = () => row.querySelector('[aria-pressed="true"]').dataset.v;
+    r.shown = !!row && row.offsetParent !== null; r.onBtn = on();
+    row.querySelector('[data-v="0"]').click(); r.off = [m.passSwitch, S.passSwitch, on()];
+    row.querySelector('[data-v="1"]').click(); r.back = [m.passSwitch, S.passSwitch];
+    const res = document.getElementById('p-resume').getBoundingClientRect(); r.resumeIn = res.bottom <= innerHeight && res.top >= 0;
+    G.resume && G.resume(); G.match.dispose(); G.match = null; G.toLobby();
+    return r;
+  });
+  check('Pass and switch: ON at first, a pause menu row turns it off and on (the match follows), RESUME still on screen', ps.start === true && ps.saved === true && ps.shown && ps.onBtn === '1' && ps.off.join() === 'false,false,0' && ps.back.join() === 'true,true' && ps.resumeIn, ps);
   const sl = await page.evaluate(() => {
     const C = EGO.Cam || window.Cam, S = EGO.Save.data.settings, I = EGO.Input;
     const turn = (lock) => { S.shiftLock = lock; const y0 = EGO.Cam.yaw; I.mdx = 100; I.mdy = 0; EGO.Cam.look(1 / 60); I.mdx = 0; return Math.abs(EGO.Cam.yaw - y0); };

@@ -255,7 +255,7 @@ const Game = {
       return;
     }
     const res = forfeit ? 'forfeit' : m.result.res;
-    const hs = forfeit ? (m.human ? Object.assign({}, m.human.stats) : { goals: 0, assists: 0, shots: 0, tackles: 0 }) : (m.result.human || { goals: 0, assists: 0, shots: 0, tackles: 0 });
+    const hs = forfeit ? (m.human ? (m.youStats ? m.youStats() : Object.assign({}, m.human.stats)) : { goals: 0, assists: 0, shots: 0, tackles: 0 }) : (m.result.human || { goals: 0, assists: 0, shots: 0, tackles: 0 });
     const story = m.story && !m.online ? m.story : null; // STORY: its own rewards instead (Story.finish)
     const fun = !forfeit && !m.online && (!m.cfg.rewards || !!story); // offline King of the Hill, Volleys and Duels are just for fun
     const idle = !forfeit && !!(m.result.idle || m.result.noReward || fun); // online: a bot played for you, or they were far below your rank: nothing

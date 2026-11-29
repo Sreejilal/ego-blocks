@@ -3,7 +3,7 @@ const { open } = require('./harness');
   const { browser, page, logs } = await open({ wait: 1200, viewport: { width: 800, height: 450 } });
   const out = await page.evaluate(() => {
     const G = EGO.Game; G.startMatch('quick'); G.manual = true;
-    const m = G.match; const h = m.human; const res = {};
+    const m = G.match; const h = m.human; const res = {}; m.passSwitch = false; // measure your own passes: stay yourself
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
     const clearField = () => { for (const p of m.players) { if (p !== h) { p.pos.set(p.team ? 18 : -18, 0, p.isGK ? (p.team ? 40 : -40) : 0); p.setState('kickoff'); } } };
     const run = (sec, until) => { for (let i = 0; i < sec * 60; i++) { m.update(1 / 60); if (until && until()) return i / 60; } return -1; };

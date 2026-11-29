@@ -29,7 +29,7 @@ process.on('unhandledRejection', (e) => { console.log(results.join('\n')); conso
 
   // ---- TIREDNESS and AUTO SUBS ----
   const m = new G.Match('quick', 0.4, { size: 4, home: 'ROVERS', away, role: 'ST', squad: { MID: 'ZENITH', DEF: 'BASTION', bench: ['THUNDER', 'PHANTOM'] }, length: 240 });
-  check('your MY CLUB matches wear bots down (both teams), never you or a keeper', m.fatigue && m.players.filter((p) => !p.isGK).every((p) => p.tires) && m.players.filter((p) => p.isGK).every((p) => !p.tires), m.players.map((p) => p.role + ':' + p.tires));
+  check('your MY CLUB matches wear bots down (both teams), never you (your captain) or a keeper', m.fatigue && m.human.cap && !m.human.tires && m.players.filter((p) => !p.isGK && !p.cap).every((p) => p.tires) && m.players.filter((p) => p.isGK).every((p) => !p.tires), m.players.map((p) => p.role + ':' + p.tires));
   toPlay(m);
   for (let i = 0; i < 60 * 50; i++) m.update(STEP);
   const bots = m.players.filter((p) => p.tires && !p.isHuman);
