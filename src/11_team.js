@@ -19,6 +19,7 @@
 const TM_SPOTS = { ST: [50, 9], WING: [17, 35], MID: [83, 35], DEF: [50, 59], GK: [50, 94] }; // each spot on the flat pitch (%), before the tilt
 const TM_OUTFIT = [['hair', 'HAIR'], ['color', 'HAIR COLOUR'], ['face', 'FACE'], ['boots', 'BOOTS'], ['gloves', 'GLOVES'], ['acc', 'EXTRA'], ['kit', 'KIT']];
 const TM_TABS = [['squad', 'SQUAD'], ['room', 'LOCKER ROOM'], ['market', 'MARKET']];
+const TM_SLOT_POS = { ST: 'ST', WING: 'LW', MID: 'MID', DEF: 'DEF', GK: 'GK' }; // a spot -> the position your captain starts at in matches (Save.data.pos)
 /** a spot on the tilted pitch: further away (the top) is narrower, like a camera behind your goal */
 const tmProj = (xy) => [50 + (xy[0] - 50) * (0.76 + 0.24 * xy[1] / 100), 9 + xy[1] * 0.84];
 const TM_TILT = 22, TM_PERSP = 820; // the grass's tilt and perspective (must match .sq-grass in the CSS): layoutPitch stands the cards on it
@@ -99,8 +100,9 @@ const TeamUI = {
       if (b.id === 'tm-out') { TeamUI.assign(Save.data, this.sel, null); Save.save(); this.changed(); return; }
       if (b.dataset.room) { this.who = b.dataset.room; this.setTab('room'); }
       if (b.dataset.pv) this.openPlayer(b.dataset.pv);
+      if (b.dataset.cap) this.makeCaptain(b.dataset.cap);
     });
-    $('cl-capinfo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Sfx.click(); if (b.id === 'cl-player') this.openPlayer('CAPTAIN'); else if (b.id === 'cl-up') this.rankUp('CAPTAIN'); else { this.who = 'CAPTAIN'; this.setTab('room'); } });
+    $('cl-capinfo').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Sfx.click(); if (b.id === 'cl-player') this.openPlayer('CAPTAIN'); else if (b.id === 'cl-up') this.rankUp('CAPTAIN'); else if (b.id === 'cl-change') { this.sel = mySlot(Save.data); this.render(); UI.toast('TAP ONE OF YOUR PLAYERS TO MAKE THEM CAPTAIN', 'gold'); } else { this.who = 'CAPTAIN'; this.setTab('room'); } });
     // LOCKER ROOM: pick who, a slot, then a skin (the 3D model changes with it)
     $('lr-list').addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (!b) return; Sfx.click(); this.who = b.dataset.who; this.renderRoom(); });
     $('lr-slots').addEventListener('click', (e) => { const b = e.target.closest('[data-lslot]'); if (!b) return; Sfx.click(); this.slot = b.dataset.lslot; this.renderRoom(); });
@@ -113,7 +115,7 @@ const TeamUI = {
       else if (b.dataset.num) this.setNum(+b.dataset.num, this.pvWho);
       else if (b.dataset.flow !== undefined) this.setFlow(b.dataset.flow || null, this.pvWho);
       else if (b.id === 'pv-clothes') { $('pv').hidden = true; this.who = this.pvWho; this.setTab('room'); }
-      else if (b.id === 'pv-locker') { $('pv').hidden = true; UI.openLocker(); }
+      else if (b.id === 'pv-cap') { if (this.makeCaptain(this.pvWho)) { this.pvWho = 'CAPTAIN'; this.renderPlayer(); } }
     });
     // MARKET: tap a player to see them, BUY or SELL (a second tap to be sure)
     const mk = (e) => {
@@ -164,7 +166,7 @@ const TeamUI = {
       D.ghost.remove(); D.el.classList.remove('dragging'); if (D.over) D.over.classList.remove('drop');
       this.dragged = true; setTimeout(() => { this.dragged = false; }, 0); // the click right after a drag is not a tap
       if (ok && D.over) this.dropOn(D, D.over.dataset.slot);
-      else if (ok && D.from) { const t = document.elementFromPoint(e.clientX, e.clientY); if (t && t.closest('#tm-roster')) { this.assign(Save.data, D.from, null); Save.save(); this.changed(); } } // dragged back to YOUR PLAYERS: off the team
+      else if (ok && D.from && D.id !== Save.data.style) { const t = document.elementFromPoint(e.clientX, e.clientY); if (t && t.closest('#tm-roster')) { this.assign(Save.data, D.from, null); Save.save(); this.changed(); } } // dragged back to YOUR PLAYERS: off the team
     };
     window.addEventListener('pointerup', (e) => end(e, true));
     window.addEventListener('pointercancel', (e) => end(e, false));
@@ -174,12 +176,14 @@ const TeamUI = {
   /** can a character go there: keepers only in goal (their powers only work there), anyone can go in goal; not your spot */
   fits(id, slot) {
     const st = STYLES[id]; if (!st || !slot) return false;
-    if (slot === mySlot(Save.data)) return false;
+    if (id === Save.data.style && slot[0] === 'B') return false; // your captain always plays
     return slot === 'GK' || !st.gk;
   },
   /** a card dropped on a spot: from the pitch or the bench the two swap, from YOUR PLAYERS it simply goes there */
   dropOn(D, slot) {
     const d = Save.data;
+    if (D.id === d.style) { if (!this.moveCaptain(slot)) Sfx.deny(); return; } // the captain's card moved to another spot
+    if (slot === mySlot(d)) { if (!(D.from && D.from[0] !== 'B' ? this.moveCaptain(D.from) : this.makeCaptain(D.id, true))) Sfx.deny(); return; } // a pitch card dropped on the captain: they swap spots; from YOUR PLAYERS or the bench: the new captain
     if (!this.fits(D.id, slot)) { Sfx.deny(); return; }
     if (D.from && D.from !== slot) {
       const other = this.at(d, slot);
@@ -190,11 +194,50 @@ const TeamUI = {
   },
   /** tap a player with a spot picked */
   place(id, slot) {
-    if (!slot || !this.fits(id, slot)) { Sfx.deny(); UI.toast(slot === mySlot(Save.data) ? 'THAT IS YOUR SPOT: CHANGE YOUR CHARACTER IN THE LOCKER' : STYLES[id] && STYLES[id].gk ? 'KEEPERS ONLY PLAY IN GOAL' : 'TAP A SPOT FIRST'); return; }
+    if (slot && slot === mySlot(Save.data)) { if (!this.makeCaptain(id, true)) Sfx.deny(); return; } // the captain's spot picked: this player is the new captain
+    if (!slot || !this.fits(id, slot)) { Sfx.deny(); UI.toast(STYLES[id] && STYLES[id].gk ? 'KEEPERS ONLY PLAY IN GOAL' : 'TAP A SPOT FIRST'); return; }
     Sfx.equip ? Sfx.equip() : Sfx.click();
     this.assign(Save.data, slot, id); Save.save(); this.changed();
   },
   changed() { this.render(); if (UI.cur === 'story') StoryUI.render(); UI.renderLobby(); },
+  /* ---------- the CAPTAIN (owner, Nov 29 2026: "I want to change everyone in my team, and choose your captain") ----------
+     The captain is the character you play yourself (Save.data.style; they wear your own look, number and Flow). Any of your
+     players can be made captain, and the captain can play any spot (Save.data.pos / posFor, used by Game.startMatch) */
+  /** whoever you play from now. here (a player tapped or dropped on the captain's spot): they play the captain's spot and the
+      old captain takes the spot they left (or their bench place, else back to YOUR PLAYERS). MAKE CAPTAIN (here false): only
+      the armband moves, a player on the pitch keeps their spot and the old captain keeps theirs. A keeper style goes in goal */
+  makeCaptain(id, here) {
+    const d = Save.data, old = d.style, me = mySlot(d);
+    if (!STYLES[id] || id === old || !(d.styles.includes(id) || d.spunStyle === id)) return false;
+    const from = SQUAD_KEYS.find((k) => k !== me && d.squad[k] === id) || null, bi = (d.squad.bench || []).indexOf(id);
+    for (const k of SQUAD_KEYS) if (d.squad[k] === id) delete d.squad[k];
+    d.squad.bench = (d.squad.bench || []).filter((x) => x !== id);
+    let to = STYLES[id].gk ? 'GK' : me;
+    if (from && !here) { to = from; d.squad[me] = old; } // MAKE CAPTAIN: nobody moves
+    else if (to !== me) { const g = d.squad.GK; if (this.fits(old, me)) d.squad[me] = old; if (g && bi >= 0) d.squad.bench.splice(bi, 0, g); } // a keeper captain goes in goal: the old captain keeps playing their spot
+    else if (from && this.fits(old, from)) d.squad[from] = old; // a swap: the old captain plays where the new one was
+    else if (bi >= 0) d.squad.bench.splice(Math.min(bi, d.squad.bench.length), 0, old); // the new one came off the bench: the old captain sits there
+    delete d.squad[to];
+    d.style = id; d.pos = TM_SLOT_POS[to]; d.posFor = id; this.sel = to;
+    if (UI.syncPreset) UI.syncPreset();
+    Save.save(); Sfx.equip ? Sfx.equip() : Sfx.click(); UI.toast(STYLES[id].name + ' IS YOUR CAPTAIN. YOU PLAY AS THEM NOW', 'gold');
+    this.changed(); Showcase.ensure();
+    return true;
+  },
+  /** the captain to another spot: whoever was there swaps into the captain's old spot (if they can play it) */
+  moveCaptain(slot) {
+    const d = Save.data, me = mySlot(d), st = STYLES[d.style];
+    if (!slot || slot === me) return true;
+    if (slot[0] === 'B') { UI.toast('YOUR CAPTAIN ALWAYS PLAYS. MAKE SOMEONE ELSE CAPTAIN FIRST', 'bad'); return false; }
+    if (st.gk && slot !== 'GK') { UI.toast('KEEPERS ONLY PLAY IN GOAL', 'bad'); return false; }
+    const other = d.squad[slot] || null;
+    delete d.squad[slot];
+    if (other && this.fits(other, me)) d.squad[me] = other; else delete d.squad[me];
+    d.pos = TM_SLOT_POS[slot]; d.posFor = d.style; this.sel = slot;
+    Save.save(); Sfx.equip ? Sfx.equip() : Sfx.click(); UI.toast('YOUR CAPTAIN PLAYS ' + (SQUAD_SLOTS.find((x) => x[0] === slot) || [0, slot])[1] + ' NOW', 'gold');
+    this.changed();
+    return true;
+  },
   /** put a character in a spot or on the bench (null: ROOKIE plays the spot / the bench place is empty); a character already somewhere else moves here */
   assign(d, slot, id) {
     const S = d.squad; S.bench = S.bench || [];
@@ -247,7 +290,7 @@ const TeamUI = {
     const own = st && !o.filler, lv = own ? Grow.lv(d, id) : 1, ovr = st ? (own ? ovrLv(d, id, key) : ovrOf(id, key)) : 0, out = st && key && st.role !== key;
     const pos = key ? (key === 'WING' ? 'WG' : key) : st ? (st.role === 'WING' ? 'WG' : st.role) : 'SUB';
     const num = o.me ? d.capNum || 10 : own && d.squadLook && d.squadLook[id] && d.squadLook[id].n;
-    const drag = st && !o.me && !o.attr && !o.filler ? ` data-drag="${id}"` : ''; // filler: ROOKIE in a spot nobody was put in (owner: never AUTO)
+    const drag = st && !o.attr && !o.filler ? ` data-drag="${id}"` : ''; // the captain's card too: drag it to another spot // filler: ROOKIE in a spot nobody was put in (owner: never AUTO)
     const ready = own && !o.noUp && Grow.ready(d, id), xy = o.xy ? tmProj(o.xy) : null;
     const cls = ['fc-card', 'pc', st ? (o.filler ? 'r-none' : 'r-' + st.rarity) : 'empty', o.me ? 'me' : '', o.sel ? 'sel' : '', o.dim ? 'dim' : '', o.big ? 'lg' : '', o.stats ? 'st' : '', this.flash === id ? 'pc-flash' : ''].filter(Boolean).join(' ');
     const S = o.stats && st ? cardStats(id, lv) : null, SN = st && st.gk ? CARD_STATS_GK : CARD_STATS;
@@ -295,7 +338,7 @@ const TeamUI = {
     $('cl-capinfo').innerHTML = `<div class="cp-head"><span class="cp-ovr">${ovrLv(d, d.style, me)}</span><div><span class="label">CAPTAIN · ${(SQUAD_SLOTS.find((x) => x[0] === me) || [0, me])[1]} · #${d.capNum || 10}</span><b class="cl-capname">${st.name}</b></div><span class="rar" data-r="${st.rarity}">${st.rarity.toUpperCase()}</span></div>`
       + this.rankBar(d.style)
       + `<span class="cl-capline">${d.flow && FLOWS[d.flow] ? 'FLOW ' + FLOWS[d.flow].name : 'NO FLOW'} · ${st.abilities.map((a) => esc(ABILITIES[a].name)).join(' · ')}</span>`
-      + `<span class="cl-btns">${ready ? '<button class="btn small gold pr-go" id="cl-up" type="button">RANK UP</button>' : ''}<button class="btn small blue" id="cl-custom" type="button">CUSTOMISE</button><button class="btn small" id="cl-player" type="button">VIEW PLAYER</button></span>`;
+      + `<span class="cl-btns">${ready ? '<button class="btn small gold pr-go" id="cl-up" type="button">RANK UP</button>' : ''}<button class="btn small blue" id="cl-custom" type="button">CUSTOMISE</button><button class="btn small" id="cl-player" type="button">VIEW PLAYER</button><button class="btn small cp-change" id="cl-change" type="button">CHANGE CAPTAIN</button></span>`;
     const P = $('tm-pitch'); P.querySelectorAll('.fc-card').forEach((c) => c.remove());
     const order = SQUAD_KEYS.slice().sort((a, b) => TM_SPOTS[a][1] - TM_SPOTS[b][1]); // far cards first, so near ones sit on top
     P.insertAdjacentHTML('beforeend', order.map((k) => (k === me ? this.card(d.style, k, { me: true, xy: TM_SPOTS[k], sel: this.sel === k }) : this.card(d.squad[k] || 'ROOKIE', k, { xy: TM_SPOTS[k], sel: this.sel === k, filler: !d.squad[k] }))).join(''));
@@ -305,8 +348,8 @@ const TeamUI = {
     this.renderSel(d, me);
     const where = (id) => { const k = SQUAD_KEYS.find((x) => d.squad[x] === id); return k ? (k === 'WING' ? 'WG' : k) : (d.squad.bench || []).includes(id) ? 'BENCH' : ''; };
     const key = this.sel[0] === 'B' ? 'BENCH' : this.sel, ids = this.roster(d).sort((a, b) => ovrLv(d, b, key) - ovrLv(d, a, key));
-    $('tm-roster').innerHTML = ids.map((id) => this.card(id, 'LIST', { attr: `data-pick="${id}" data-drag="${id}"`, stats: true, dim: !this.fits(id, this.sel), tag: where(id) || (STYLES[id].gk ? 'KEEPER' : '') })).join('') || '<p class="tm-note">NO OTHER CHARACTERS YET. GET THEM FROM SPINS, THE MARKET AND STORY MODE.</p>';
-    $('tm-rnote').textContent = ids.length + (ids.length === 1 ? ' PLAYER' : ' PLAYERS') + ' · DRAG ONE ONTO A SPOT';
+    $('tm-roster').innerHTML = ids.map((id) => this.card(id, 'LIST', { attr: `data-pick="${id}" data-drag="${id}"`, stats: true, dim: this.sel !== me && !this.fits(id, this.sel), tag: where(id) || (STYLES[id].gk ? 'KEEPER' : '') })).join('') || '<p class="tm-note">NO OTHER CHARACTERS YET. GET THEM FROM SPINS, THE MARKET AND STORY MODE.</p>';
+    $('tm-rnote').textContent = ids.length + (ids.length === 1 ? ' PLAYER' : ' PLAYERS') + (this.sel === me ? ' · TAP ONE TO MAKE THEM CAPTAIN' : ' · DRAG ONE ONTO A SPOT');
     this.ports($('tm-pitch')); this.ports($('tm-bench')); this.ports($('tm-roster'));
   },
   /** stand each pitch card on its spot of the tilted grass: the same sums as the CSS transform (perspective from the bottom
@@ -324,9 +367,9 @@ const TeamUI = {
   /** SQUAD: the spot you picked: who plays there, VIEW PLAYER, CUSTOMISE and TAKE OFF */
   renderSel(d, me) {
     const s = this.sel, nm = s[0] === 'B' ? 'BENCH ' + (+s.slice(1) + 1) : (SQUAD_SLOTS.find((x) => x[0] === s) || [0, s])[1], el = $('tm-sel'), id = this.at(d, s);
-    if (s === me) { el.innerHTML = `<span class="label">${nm}</span><b>YOUR SPOT</b><span class="tm-note">Your captain plays here.</span>`; return; }
+    if (s === me) { el.innerHTML = `<span class="label">${nm} · CAPTAIN</span><b>${STYLES[d.style].name}</b><span class="tm-note">Tap a player below (or drag one here) to make them captain. Drag your captain's card to move them to another spot.</span><span class="tm-selbtns"><button class="btn small blue" type="button" data-pv="CAPTAIN">VIEW PLAYER</button><button class="btn small" type="button" data-room="CAPTAIN">CUSTOMISE</button></span>`; return; }
     if (!id) { el.innerHTML = `<span class="label">${nm}</span><b>${s[0] === 'B' ? 'EMPTY' : 'ROOKIE'}</b><span class="tm-note">${s[0] === 'B' ? 'Nobody here yet.' : 'ROOKIE plays here until you pick someone.'} Tap a player below or drag one here.</span>`; return; }
-    el.innerHTML = `<span class="label">${nm} · RATING ${ovrLv(d, id, s[0] === 'B' ? 'BENCH' : s)} · RANK ${Grow.lv(d, id)}${Grow.ready(d, id) ? ' · RANK UP READY' : ''}</span><b>${STYLES[id].name}</b><span class="tm-selbtns"><button class="btn small blue" type="button" data-pv="${id}">VIEW PLAYER</button><button class="btn small" type="button" data-room="${id}">CUSTOMISE</button><button class="btn small" id="tm-out" type="button">TAKE OFF</button></span>`;
+    el.innerHTML = `<span class="label">${nm} · RATING ${ovrLv(d, id, s[0] === 'B' ? 'BENCH' : s)} · RANK ${Grow.lv(d, id)}${Grow.ready(d, id) ? ' · RANK UP READY' : ''}</span><b>${STYLES[id].name}</b><span class="tm-selbtns"><button class="btn small blue" type="button" data-pv="${id}">VIEW PLAYER</button><button class="btn small" type="button" data-room="${id}">CUSTOMISE</button><button class="btn small" type="button" data-cap="${id}">MAKE CAPTAIN</button><button class="btn small" id="tm-out" type="button">TAKE OFF</button></span>`;
   },
   /* ---------- VIEW PLAYER ---------- */
   openPlayer(who) { this.pvWho = who; this.renderPlayer(); $('pv').hidden = false; },
@@ -343,7 +386,7 @@ const TeamUI = {
       <p class="tm-note">XP comes from playing in your matches (subs for their minutes, goals too). Every rank: +1 rating, a little faster, harder shots.</p>
       <div class="pv-set"><span class="label">NUMBER</span><button class="btn small" type="button" data-num="-1" aria-label="lower number">-</button><b class="tm-n">${num || 'ANY'}</b><button class="btn small" type="button" data-num="1" aria-label="higher number">+</button></div>
       <div class="pv-set pv-flows"><span class="label">FLOW</span>${flows.map((f) => `<button class="btn small fl${(f || null) === fl ? ' on' : ''}" type="button" data-flow="${f || ''}" ${f ? `style="--fc:${FLOWS[f].color}"` : ''}>${f ? esc(FLOWS[f].name) : 'NO FLOW'}</button>`).join('')}</div>
-      <div class="cl-btns"><button class="btn small blue" id="pv-clothes" type="button">CUSTOMISE CLOTHES</button>${cap ? '<button class="btn small" id="pv-locker" type="button">CHANGE CHARACTER</button>' : ''}</div>
+      <div class="cl-btns"><button class="btn small blue" id="pv-clothes" type="button">CUSTOMISE CLOTHES</button>${cap ? '' : '<button class="btn small gold" id="pv-cap" type="button">MAKE CAPTAIN</button>'}</div>
       <h3>MOVES</h3><div class="pv-moves">${st.abilities.map((a) => `<div><b>${esc(ABILITIES[a].name)}</b><span>${esc(ABILITIES[a].desc || '')}</span></div>`).join('')}</div>`;
   },
   /* ---------- TEAM VIEW: the starters in 3D ---------- */

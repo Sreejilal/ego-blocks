@@ -125,6 +125,33 @@ process.on('unhandledRejection', (e) => { console.log(results.join('\n')); conso
   check('SUBS shows how tired each of your players is (and the bench is fresh)', sb.bars === sb.n && sb.n >= 2 && sb.low === sb.n && sb.fresh >= 1, sb);
   await page.screenshot({ path: __dirname + '/shots/club2_subs.png', timeout: 120000 }).catch(() => {});
   await page.evaluate(() => { document.getElementById('subs').hidden = true; EGO.Game.toLobby(); });
+  // the CAPTAIN (owner, Nov 29 2026: "change everyone in my team, and choose your captain")
+  await page.evaluate(() => { const d = EGO.Save.data; d.style = 'ROOKIE'; d.pos = 'ST'; d.posFor = 'ROOKIE'; d.squad = { WING: 'ZENITH', DEF: 'BASTION', MID: 'MAESTRO', bench: ['THUNDER'] }; EGO.Save.save(); EGO.UI.show('team'); EGO.TeamUI.setTab('squad'); });
+  await page.click('#tm-pitch .fc-card[data-slot="ST"]');
+  const k0 = await page.evaluate(() => ({ sel: document.getElementById('tm-sel').textContent, dim: document.querySelectorAll('#tm-roster .fc-card.dim').length, drag: document.querySelector('#tm-pitch .fc-card.me').dataset.drag }));
+  check('the captain\'s spot is not locked: tap it and every player can be picked to be the new captain', /CAPTAIN/.test(k0.sel) && !/YOUR SPOT/.test(k0.sel) && k0.dim === 0 && k0.drag === 'ROOKIE', k0);
+  await page.click('#tm-roster [data-pick="MAESTRO"]');
+  const k1 = await page.evaluate(() => { const d = EGO.Save.data; return { style: d.style, mid: d.squad.MID, st: d.squad.ST || null, me: EGO.TeamUI && document.querySelector('#tm-pitch .fc-card.me').dataset.slot, name: document.querySelector('#cl-capinfo .cl-capname').textContent, model: EGO.Showcase.p && EGO.Showcase.p.styleId }; });
+  check('tap a player: they are the captain now (you play as them), and the old captain takes the spot they left', k1.style === 'MAESTRO' && k1.mid === 'ROOKIE' && !k1.st && k1.me === 'ST' && k1.name === 'MAESTRO' && k1.model === 'MAESTRO', k1);
+  const dragTo = async (from, to) => {
+    const a = await page.locator(from).boundingBox(), b = await page.locator(to).boundingBox();
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + a.width / 2 + (b.x + b.width / 2 - a.x - a.width / 2) * i / 8, a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * i / 8);
+    await page.mouse.up();
+  };
+  await dragTo('#tm-pitch .fc-card.me', '#tm-pitch .fc-card[data-slot="DEF"]');
+  const k2 = await page.evaluate(() => { const d = EGO.Save.data; return { pos: d.pos, slot: document.querySelector('#tm-pitch .fc-card.me').dataset.slot, st: d.squad.ST, def: d.squad.DEF || null }; });
+  check('drag the captain onto another spot: the captain plays there, the player there swaps into the captain\'s old spot', k2.pos === 'DEF' && k2.slot === 'DEF' && k2.st === 'BASTION' && !k2.def, k2);
+  await page.evaluate(() => EGO.TeamUI.openPlayer('ZENITH'));
+  await page.click('#pv-cap');
+  const k3 = await page.evaluate(() => { const d = EGO.Save.data; return { style: d.style, pos: d.pos, wing: d.squad.WING || null, def: d.squad.DEF, pv: document.getElementById('pv-info').textContent.slice(0, 40) }; });
+  check('VIEW PLAYER has MAKE CAPTAIN: only the armband moves (they keep their spot, the old captain keeps theirs)', k3.style === 'ZENITH' && k3.def === 'MAESTRO' && !k3.wing && k3.pos === 'LW' && /CAPTAIN/.test(k3.pv), k3);
+  await page.evaluate(() => { document.getElementById('pv').hidden = true; });
+  const k4 = await page.evaluate(() => { const G = EGO.Game; G.startMatch('quick', { noIntro: true }); G.manual = true; G.stepManual(2, false); const m = G.match, r = { me: m.human.styleId, role: m.human.role, mates: m.teams[0].map((p) => p.styleId) }; G.toLobby(); G.manual = false; return r; });
+  check('in a match you play as your new captain at the captain\'s spot (a winger: on the wing), the old captain in the team', k4.me === 'ZENITH' && k4.role === 'LW' && k4.mates.includes('MAESTRO'), k4);
+  await page.evaluate(() => { EGO.UI.show('team'); EGO.TeamUI.setTab('squad'); });
+  await page.waitForTimeout(400); await page.screenshot({ path: __dirname + '/shots/club2_captain.png', timeout: 120000 }).catch(() => {});
+  await page.evaluate(() => EGO.UI.show('lobby'));
   // ACCOUNT: a new account takes the guest progress, so signing out is a fresh guest; an old account keeps the guest aside
   const ac = await page.evaluate(async () => {
     const A = EGO.Account, d0 = EGO.Save.data; let server = null;
