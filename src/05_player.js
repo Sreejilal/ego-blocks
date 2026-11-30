@@ -53,6 +53,9 @@ const HAIR_SHAPES = {
   twintails: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.4, -0.52, -0.1, -0.26, -0.02, 0.06], [0.26, -0.52, -0.1, 0.4, -0.02, 0.06], [-0.27, -0.14, 0.18, 0.27, 0.0, 0.28]],
   wolf: [[-0.27, -0.06, -0.27, 0.27, 0.12, 0.27], [-0.27, -0.36, -0.33, 0.27, 0.0, -0.18], [-0.22, -0.48, -0.34, -0.06, -0.3, -0.22], [0.06, -0.48, -0.34, 0.22, -0.3, -0.22], [-0.3, -0.3, -0.2, -0.2, 0.0, 0.12], [0.2, -0.3, -0.2, 0.3, 0.0, 0.12], [-0.12, 0.12, -0.2, 0.12, 0.2, 0.04]],
   dreads: [[-0.27, -0.05, -0.27, 0.27, 0.1, 0.27], [-0.27, -0.55, -0.3, -0.17, 0.0, -0.2], [-0.06, -0.6, -0.3, 0.06, 0.0, -0.2], [0.17, -0.55, -0.3, 0.27, 0.0, -0.2], [-0.3, -0.45, -0.12, -0.22, 0.0, -0.02], [0.22, -0.45, -0.12, 0.3, 0.0, -0.02], [-0.3, -0.38, 0.08, -0.22, 0.0, 0.16], [0.22, -0.38, 0.08, 0.3, 0.0, 0.16]],
+  pomp: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.2, 0.08, 0.0, 0.2, 0.3, 0.33], [-0.16, 0.24, 0.12, 0.16, 0.36, 0.3]], // content pack 2: a big quiff at the front
+  spacebuns: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.32, 0.04, -0.1, -0.1, 0.26, 0.12], [0.1, 0.04, -0.1, 0.32, 0.26, 0.12]], // two buns on top
+  mullet: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.25, -0.52, -0.31, 0.25, 0.0, -0.17], [-0.27, -0.2, -0.2, -0.2, 0.0, 0.1], [0.2, -0.2, -0.2, 0.27, 0.0, 0.1]], // short at the front, long at the back
   blaze: [[-0.26, -0.06, -0.26, 0.26, 0.1, 0.26], [-0.18, 0.1, -0.14, -0.04, 0.36, 0.0], [0.04, 0.1, -0.12, 0.18, 0.42, 0.02], [-0.07, 0.1, 0.06, 0.07, 0.32, 0.2], [-0.24, 0.1, 0.0, -0.12, 0.26, 0.14], [0.12, 0.1, -0.24, 0.24, 0.3, -0.1], [-0.26, -0.24, -0.29, 0.26, 0.0, -0.18], [-0.27, -0.12, 0.2, 0.27, 0.02, 0.3]], // tall spikes up, like a flame
 };
 /** headband size: hug the head, or the hair where the band crosses it (head-local y 0.355 to 0.415) */
@@ -246,6 +249,8 @@ class Player {
     if (fx.lockdown > 0) m.tackleRange *= 2.3;
     if (fx.slimed > 0) m.speed *= 0.55;
     if (fx.slowed > 0) m.speed *= SLOWMO_SLOW; // inside someone's SLOW-MO
+    if (fx.tethered > 0) m.speed *= 0.6; // LATCH's TETHER holds them
+    if (fx.chase > 0) m.speed *= 1.25; // ...and LATCH runs after them
     if (fx.tempo > 0) m.speed *= 1.25; // MAESTRO's TEMPO
     if (fx.loaded > 0) m.speed *= 1.25; // THUNDER's LOADED
     if (fx.wind > 0) m.stamDrain *= 0.5; // SECOND WIND
@@ -383,7 +388,7 @@ class Player {
     // targets
     let bx = run * 0.14, bz = 0, by = 0.72 + Math.abs(Math.cos(this.animPhase)) * 0.05 * run;
     let lL = s * 0.9 * run, lR = -s * 0.9 * run, aL = -s * 0.8 * run, aR = s * 0.8 * run, aLz = 0.06, aRz = -0.06;
-    let hx = 0, hy = 0, lRz = 0, lLz = 0, snapX = false, spinY = 0, ease = 22; // ease: how fast joints reach their targets (quick moves need more)
+    let hx = 0, hy = 0, lRz = 0, lLz = 0, snapX = false, snapZ = false, spinY = 0, ease = 22; // ease: how fast joints reach their targets (quick moves need more)
     if (!this.onGround && st === 'free') { lL = -0.55; lR = 0.35; aL = -0.5; aR = -0.3; aLz = 0.5; aRz = -0.5; }
     if (this.charging) { // winding up: the kicking leg draws back, arms open for balance, body leans back and coils
       const c = this.charge; lR = 0.4 + c * 1.15; lL = -0.12 * c; aLz = 0.7 + 0.45 * c; aRz = -0.35 - 0.35 * c; aL = -0.35 * c; aR = 0.4 * c; bx = -0.05 - c * 0.14; bz = -0.1 * c;
@@ -512,6 +517,17 @@ class Player {
           const u = Math.abs(Math.sin(t * 4)); aL = aR = -2.8 + u * 0.25; aLz = 0.35; aRz = -0.35; by = 0.72 + u * 0.06; hx = -0.3;
           const k = Math.floor(t / 0.6);
           if (this._fw !== k) { this._fw = k; const hex = ['#ff4d5e', '#ffd54a', '#4aa8ff', '#7dff6a', '#ff5fb0'][k % 5]; FX.sparks(this.pos.x + rand(-1.5, 1.5), 4.5 + rand(0, 1.5), this.pos.z + rand(-1.5, 1.5), hex, 22, 5, 0.18, 0.8); }
+        } else if (c === 'cartwheel') { // content pack 2 (Nov 30 2026): the four new celebrations and three new emotes
+          const ph = (t % 1.2) / 1.2, f = clamp((ph - 0.1) / 0.6, 0, 1); snapZ = true;
+          bz = f >= 1 ? 0 : TAU * smooth(f); by = 0.72 + Math.sin(Math.PI * f) * 0.55; aLz = 2.6; aRz = -2.6; lLz = 0.5; lRz = -0.5;
+        } else if (c === 'moonwalk') { const w = Math.sin(t * 6); lL = w * 0.5; lR = -w * 0.5; bx = -0.12; aL = -w * 0.4; aR = w * 0.4; aLz = 0.15; aRz = -0.15; by = 0.72 + Math.abs(Math.cos(t * 6)) * 0.03; hy = 0.35;
+        } else if (c === 'karate') {
+          const ph = t % 1, side = ph < 0.5, u = Math.sin(Math.PI * (side ? ph : ph - 0.5) / 0.5); bx = -0.1; hx = -0.05;
+          if (side) { lR = -1.7 * u; aR = -1.5; aRz = -0.2; aL = 0.4; aLz = 0.4; } else { lL = -1.7 * u; aL = -1.5; aLz = 0.2; aR = 0.4; aRz = -0.4; }
+        } else if (c === 'lasso') { aR = -2.9 + 0.25 * Math.sin(t * 10); aRz = 0.35 * Math.cos(t * 10); aL = 0.3; aLz = 0.75; bz = Math.sin(t * 5) * 0.05; lL = Math.max(0, Math.sin(t * 5)) * -0.3; hx = -0.2;
+        } else if (c === 'think') { aR = -2.0; aRz = 0.9; aL = -0.9; aLz = -0.6; hx = 0.12; hy = Math.sin(t * 1.5) * 0.15; bz = Math.sin(t * 1.1) * 0.03; // a hand on the chin
+        } else if (c === 'facepalm') { const k = Math.min(1, t / 0.25); aR = -2.4 * k; aRz = 0.75 * k; aL = 0.15; aLz = 0.25; hx = 0.35 * k; bx = 0.1 * k; hy = Math.sin(t * 3) * 0.12 * k; // a hand over the face, head shaking
+        } else if (c === 'thumbs') { aR = -1.5 + Math.sin(t * 6) * 0.1; aRz = -0.15; aL = 0.2; aLz = 0.3; hx = -0.05; by = 0.72 + Math.abs(Math.sin(t * 6)) * 0.02; // thumbs up
         } else if (c === 'claim') { // OMEGA CORES: catch the core overhead, bring it down, lock it into the band on the left forearm, show it off
           if (t < 0.5) { const k = Math.min(1, t / 0.18); aR = -2.95 * k; aRz = 0.12; aL = 0.15; aLz = 0.2; hx = -0.4 * k; by = 0.72 + 0.06 * k; }
           else if (t < 0.95) { aR = -1.0; aRz = 0.7; aL = -1.05; aLz = -0.45; hx = 0.3; bx = 0.1; }
@@ -564,8 +580,10 @@ class Player {
     this.showGun(gun && P.root.visible);
     const k = st === 'frozen' ? 0 : 1 - Math.exp(-ease * dt);
     const r = (o, prop, v) => { o.rotation[prop] += (v - o.rotation[prop]) * k; };
+    if (!snapZ && Math.abs(P.body.rotation.z) > Math.PI) P.body.rotation.z = Math.atan2(Math.sin(P.body.rotation.z), Math.cos(P.body.rotation.z)); // after a CARTWHEEL: the short way back, not a full spin backwards
     r(P.body, 'x', bx); r(P.body, 'z', bz);
     if (snapX) P.body.rotation.x = bx; // full flips are set directly, easing would unwind them
+    if (snapZ) P.body.rotation.z = bz; // the CARTWHEEL too
     P.body.position.y += (by - P.body.position.y) * k;
     r(P.legL, 'x', lL); r(P.legR, 'x', lR); r(P.legR, 'z', lRz); r(P.legL, 'z', lLz); r(P.headP, 'y', hy);
     r(P.armL, 'x', aL); r(P.armR, 'x', aR); r(P.armL, 'z', aLz); r(P.armR, 'z', aRz);

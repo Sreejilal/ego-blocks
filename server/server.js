@@ -21,7 +21,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 const PORT = Number(process.env.PORT) || 8787;
 const STEP = 1 / 60, SNAP_EVERY = 3;
-const MODES_OK = ['quick', 'chaos', 'bomb', 'tiny', 'heist', 'mega', 'koth', 'volleys', 'duel', 'golden', 'nokeep', 'turbo', 'moon'];
+const MODES_OK = ['quick', 'chaos', 'bomb', 'tiny', 'heist', 'mega', 'koth', 'volleys', 'duel', 'golden', 'nokeep', 'turbo', 'moon', 'hot'];
 const STATES = ['free', 'dash', 'slide', 'dive', 'down', 'stun', 'frozen', 'celebrate', 'kickoff', 'hold', 'windup', 'awaken', 'emote'];
 const KICKS = [null, 'backheel', 'rabona', 'outside', 'nolook', 'throw', 'strike'];
 const FX_SENT = ['burst', 'turbo', 'shuffle', 'lockdown', 'skyTrap', 'vision', 'scent', 'loaded', 'call', 'bubble', 'feathers', 'slowmo', 'slowed'];
@@ -332,7 +332,7 @@ function snapshot(room) {
       p.dive ? p.dive.side : 0, p.dive ? (p.dive.high ? 1 : 0) : 0, p.dive ? r2(p.dive.dur) : 0, r2(p.flipT), p.state === 'emote' ? emoteCode(p.emote) : -1];
   });
   const base = { t: 'snap', n: room.steps, ph: m.phase, pt: r2(m.phaseT), c: r2(m.clock), g: m.golden ? r2(m.goldenClock) : -1, s: m.score, b: [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), idx(b.owner)], pl,
-    hill: m.hill ? [r2(m.hill.x), r2(m.hill.z), m.hill.holder] : null, vt: m.heist ? [m.heist.v[0], m.heist.v[1], m.heist.jack] : null, tw: m.chaos ? m.chaos.on : undefined, bm: m.bomb ? r2(m.bomb.t) : undefined, ev: room.events };
+    hill: m.hill ? [r2(m.hill.x), r2(m.hill.z), m.hill.holder] : null, vt: m.heist ? [m.heist.v[0], m.heist.v[1], m.heist.jack] : null, tw: m.chaos ? m.chaos.on : undefined, bm: m.bomb ? r2(m.bomb.t) : undefined, ht: m.hot ? r2(m.hot.t) : undefined, ev: room.events };
   room.events = [];
   for (const rp of room.players) {
     const p = m.humans.find((h) => h.netId === rp.id);
@@ -376,6 +376,7 @@ H.label = (p, text, color, dur) => ev({ e: 'label', i: pi(p), text, color, dur }
 H.banner = (big, small, color, quick) => ev({ e: 'banner', big, small, color, quick: !!quick });
 H.goal = (team, scorer, assister, own) => ev({ e: 'goal', team, s: pi(scorer), a: pi(assister), own: !!own });
 H.bomb = (x, z) => ev({ e: 'bomb', x: r2(x), z: r2(z) });
+H.burn = (x, z) => ev({ e: 'burn', x: r2(x), z: r2(z) }); // HOT BALL
 H.cutin = (p, name) => { if (p.netId) ev({ e: 'cutin', i: pi(p), name, to: p.netId }); };
 H.flash = H.flowReady = H.lockHint = () => {};
 

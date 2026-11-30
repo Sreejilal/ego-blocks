@@ -2,7 +2,7 @@
    Match: rules, possession, kicking, tackling, abilities, goals,
    restarts, Flow, Lawless items
    ===================================================================== */
-const Hud = { toast() {}, label() {}, banner() {}, goal() {}, flowReady() {}, cutin() {}, freeKick() {}, awaken() {}, lightning() {}, steal() {}, bomb() {}, switched() {} }; // filled in by the UI
+const Hud = { toast() {}, label() {}, banner() {}, goal() {}, flowReady() {}, cutin() {}, freeKick() {}, awaken() {}, lightning() {}, steal() {}, bomb() {}, burn() {}, switched() {} }; // filled in by the UI
 const BOT_NAMES = ['BLOK', 'CUBO', 'PIXL', 'VOXX', 'CHUNK', 'BRIK', 'TILE', 'STAK', 'OBBY', 'GRAV', 'LOAM', 'SLAB', 'COBB', 'FLINT', 'QUARTZ', 'MOSS', 'DUSK', 'EMBR', 'RUNE', 'KRYS', 'BYTE', 'NOVA', 'REDS', 'TUFF'];
 const MODES = {
   // rewards: offline, only these full-time matches give rewards (online with friends, every mode does)
@@ -21,6 +21,7 @@ const MODES = {
   mega: { name: 'MEGA GOAL', ranked: false, items: false, goalW: F.W - F.POST, tip: 'THE GOAL IS AS WIDE AS THE PITCH' },
   chaos: { name: 'CHAOS', ranked: false, items: false, chaos: true, tip: 'THE RULES CHANGE EVERY 25 SECONDS' },
   bomb: { name: 'BOMB BALL', ranked: false, items: false, bomb: true, tip: 'THE BALL IS A BOMB · IF IT GOES OFF IN YOUR HALF, THEY SCORE' },
+  hot: { name: 'HOT BALL', ranked: false, items: false, hot: true, tip: 'THE BALL IS RED HOT · HOLD IT OVER 2 SECONDS AND IT BURNS LOOSE' }, // owner, Nov 30 2026: "more content"
   drillrun: { name: 'SPRINT DRILL', ranked: false, items: false, drill: 'run' },
   drilldef: { name: 'DEFENDING DRILL', ranked: false, items: false, drill: 'def' },
   drillgk: { name: 'DEFENDING DRILL: IN GOAL', ranked: false, items: false, drill: 'def', keeper: true }, // the same drill, you in goal
@@ -66,6 +67,7 @@ class Match {
     if (this.cfg.heist) this.buildHeist();
     if (this.cfg.chaos) this.chaos = { on: null, t: CHAOS_FIRST, last: null };
     if (this.cfg.bomb) this.bomb = { t: BOMB_FUSE };
+    if (this.cfg.hot) this.hot = { t: 0, by: null }; // HOT BALL: how long the one with the ball has held it
     this.growth = !opts.humans && opts.growth ? opts.growth : null; // PLAYER RANKS: your characters' ranks (offline only)
     this.buildTeams(opts);
     // TIREDNESS (owner: "subs are useless"): your MY CLUB matches wear every bot down, so fresh legs from the bench matter;
@@ -316,6 +318,7 @@ class Match {
     if (this.heist) this.updateHeist(dt);
     if (this.chaos) this.updateChaos(dt);
     if (this.bomb) this.updateBomb(dt);
+    if (this.hot) this.updateHot(dt);
 
     for (const p of this.players) { p.tickTimers(dt); p.computeMods(); }
     if (ph === 'play' || ph === 'out' || ph === 'goal') AI.update(this, dt);
@@ -1457,6 +1460,7 @@ class Match {
       }
       if (!(p.fx.block > 0) || p.state !== 'free' || b.owner || b.vel.lengthSq() < 36) continue;
       const k = b.kick; if (k && k.by && k.by.team === p.team) continue;
+      if (k && k.pierce && b.vel.lengthSq() > 144) continue; // a DRILL SHOT goes through blocks too
       if (dist2D(b.pos, p.pos) < 1.7 && b.pos.y < 2.3) {
         b.vel.set(0, 0, 0); this.possess(p); p.fx.block = 0;
         this.label(p, 'BLOCKED', p.aura); FX.ring(p.pos.x, 0.3, p.pos.z, p.aura, 1.8, 24); Sfx.save();
@@ -1810,6 +1814,27 @@ class Match {
     if (this.phase === 'play') { this.bomb.t -= dt; if (this.bomb.t <= 0) { this.bombGoesOff(); return; } }
     bombFx(this, dt);
   }
+  /** HOT BALL (owner, Nov 30 2026: "more content", a new mode): nobody can keep the ball longer than HOT_HOLD seconds or it
+      burns loose and bounces away (a keeper holding it in their box, a set piece and kickoffs do not count) */
+  updateHot(dt) {
+    const H = this.hot, b = this.ball, o = b.owner;
+    if (this.phase !== 'play' || !o || o.setPiece || this.safeGK(o)) { H.t = 0; H.by = null; }
+    else {
+      if (H.by !== o) { H.by = o; H.t = 0; }
+      H.t += dt;
+      if (H.t >= HOT_HOLD) this.burnLoose(o);
+    }
+    hotFx(this, dt);
+  }
+  /** too hot to hold: the ball jumps off their foot (they cannot touch it for a moment) */
+  burnLoose(o) {
+    const b = this.ball, H = this.hot;
+    b.release(); const a = o.yaw + rand(-1.2, 1.2);
+    b.vel.set(Math.sin(a) * 6, 6.5, Math.cos(a) * 6); b.kick = { by: o, type: 'loose', t: this.time };
+    o.pickBlock = Math.max(o.pickBlock, 0.9); H.t = 0; H.by = null;
+    this.label(o, 'TOO HOT!', '#ff5a1f', 1.2); if (o.isHuman) this.toast('TOO HOT! PASS IT QUICKER', 'bad', o);
+    Hud.burn(b.pos.x, b.pos.z);
+  }
   /** the ball goes off: everyone near is knocked over and the team in whose half it was gives away a point (team 0 defends -Z) */
   bombGoesOff() {
     const b = this.ball, x = b.pos.x, z = b.pos.z, bombed = z < 0 ? 0 : 1, team = 1 - bombed;
@@ -1921,8 +1946,9 @@ class Match {
     if (b.owner) return;
     for (const gk of [this.keeperOf(0), this.keeperOf(1)]) { if (!gk) continue; this.keeperContact(gk); if (b.owner) return; }
     let best = null, bd = 1e9;
+    const pierce = !!(b.kick && b.kick.pierce && b.vel.lengthSq() > 144); // AUGER's DRILL SHOT: through every outfield player while it is fast
     for (const p of this.players) {
-      if (!this.canPick(p) || p === b.ignore) continue;
+      if (!this.canPick(p) || p === b.ignore || (pierce && !p.isGK)) continue;
       const hd = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z), relY = b.pos.y - p.pos.y;
       const sky = p.fx.skyTrap > 0;
       const reach = sky ? 1.75 : p.isHuman ? 1.0 : 0.92;
@@ -1936,7 +1962,7 @@ class Match {
     }
     if (best) { this.possess(best); return; }
     for (const p of this.players) {
-      if (p === b.ignore) continue;
+      if (p === b.ignore || (pierce && !p.isGK)) continue;
       const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, hd = Math.hypot(dx, dz), relY = b.pos.y - p.pos.y;
       const R = P_R + BALL_R;
       const top = p.wall || p.inWall || p.isGK ? P_H : P_H + BALL_R; // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on) // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on)
@@ -2467,6 +2493,19 @@ function bombFx(m, dt) {
   if (B.fx <= 0) { B.fx = B.t < 3 ? 0.04 : B.t < 7 ? 0.08 : 0.16; FX.sparks(b.pos.x, b.pos.y + 0.4, b.pos.z, B.t < 3 ? '#ff3d3d' : '#ffb02e', 3, 2.5, 0.08, 0.3); }
   if (B.tk <= 0 && B.t < 6) { B.tk = B.t < 3 ? 0.25 : 0.5; Sfx.tick(); }
 }
+/** HOT BALL: the ball smokes, then glows and spits sparks as it heats up (offline from Match.updateHot, online from Net.frame
+    with the heat from the snapshots) */
+function hotFx(m, dt) {
+  const H = m.hot, b = m.ball;
+  if (!H || m.phase !== 'play') return;
+  const k = H.t / HOT_HOLD; H.fx = (H.fx || 0) - dt;
+  if (H.fx <= 0) {
+    H.fx = k > 0.75 ? 0.03 : k > 0.4 ? 0.06 : 0.14;
+    FX.sparks(b.pos.x, b.pos.y + 0.25, b.pos.z, k > 0.75 ? '#ff2a1a' : k > 0.4 ? '#ff7a1a' : '#ffc23d', k > 0.4 ? 3 : 1, 1.6 + k * 2, 0.08, 0.35);
+  }
+}
+/** HOT BALL: the ball burns loose (offline Hud.burn, online the 'burn' event) */
+function hotBurst(x, z) { FX.sparks(x, 0.8, z, '#ff5a1f', 26, 6, 0.2, 0.6); FX.ring(x, 0.25, z, '#ffb02e', 1.8, 22); Sfx.zap(); }
 /** BOMB BALL: the blast where the ball went off (offline Hud.bomb, online the 'bomb' event) */
 function bombBlast(x, z) {
   FX.sparks(x, 0.8, z, '#ffb02e', 60, 12, 0.3, 0.9); FX.sparks(x, 0.8, z, '#ff3d3d', 40, 9, 0.25, 0.7);

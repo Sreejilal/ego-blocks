@@ -67,6 +67,18 @@ const STYLES = {
   AEGIS: { name: 'AEGIS', rarity: 'Legendary', gk: true, hair: '#e9e4d8', hairShape: 'long', aura: '#ffe066', blurb: 'A keeper like a golden shield. Holds every shot, leaps right across the goal and slows shots down. Its powers work in goal.', abilities: ['ironHands', 'catLeap', 'lastStand'],
     awaken: { move: { name: 'SHIELD WALL', kind: 'fortress', desc: 'Every opponent near you slows right down for 3s.' }, name: 'GUARDIAN', desc: '+12% speed, and abilities recharge faster.', mods: { speed: 1.12, cdRate: 1.3 } } },
 };
+/* content pack 2 (owner, Nov 30 2026: "more content!!!"): four more characters, one for each outfield spot, each with a move
+   nobody else has (DRILL SHOT, AFTERIMAGE, HEARTBEAT, TETHER) */
+Object.assign(STYLES, {
+  AUGER: { name: 'AUGER', rarity: 'Legendary', hair: '#3a2a1e', hairShape: 'topknot', aura: '#ff8c42', blurb: 'A striker who goes straight through. Spinning shots bore through every defender in the way.', abilities: ['drillShot', 'quickShot', 'scent'],
+    awaken: { move: { name: 'BREAKTHROUGH', kind: 'bolt', desc: 'A straight shot so hard the keeper cannot catch it.' }, name: 'CORE DRILL', desc: '+20% shot power and 8% faster.', mods: { shot: 1.2, speed: 1.08 } } },
+  MIRAGE: { name: 'MIRAGE', rarity: 'Mythic', hair: '#f6d28b', hairShape: 'curtains', aura: '#ffd27a', blurb: 'A winger made of heat haze. Defenders chase a copy while the real one is already gone.', abilities: ['afterimage', 'cutInside', 'zigzag'],
+    awaken: { move: { name: 'HEAT HAZE', kind: 'shadow', desc: 'Flash forward and freeze every defender near you.' }, name: 'SHIMMER', desc: '+15% speed, and your feint recharges three times as fast.', perk: 'dodge', mods: { speed: 1.15 } } },
+  PULSE: { name: 'PULSE', rarity: 'Rare', hair: '#c2185b', hairShape: 'braids', aura: '#ff4d8d', blurb: 'The heartbeat of the team. Keeps everyone running and gets the moves ready again.', abilities: ['heartbeat', 'snapPass', 'rally'],
+    awaken: { move: { name: 'ADRENALINE', kind: 'symphony', desc: 'Your whole team bursts away, and you see every passing lane.' }, name: 'RHYTHM', desc: 'Abilities recharge faster, and sprinting costs half the stamina.', mods: { cdRate: 1.3, stamDrain: 0.5 } } },
+  LATCH: { name: 'LATCH', rarity: 'Epic', hair: '#20242c', hairShape: 'wolf', aura: '#9cff57', blurb: 'A defender who never lets go. Chains the attacker down, then pokes the ball away.', abilities: ['tether', 'poke', 'clearance'],
+    awaken: { move: { name: 'LOCKJAW', kind: 'steal', desc: 'Lunge at a carrier up to 10 blocks away and take the ball.' }, name: 'GRIP', desc: 'Tackles reach 35% further, and nobody can tackle you.', perk: 'tank', mods: { tackleRange: 1.35 } } },
+});
 /* STORY characters (owner, Nov 25 2026: "one time only characters"): you only get them by finishing a STORY chapter. Never in
    spins, never on bots, never for blueprints (story: true) */
 Object.assign(STYLES, {
@@ -83,6 +95,7 @@ const ROLES = { ST: { name: 'STRIKER', spots: ['ST', 'FW'] }, WING: { name: 'WIN
 const ROLE_WHERE = { ST: 'STARTS UP FRONT', WING: 'STARTS ON THE WING', MID: 'STARTS IN MIDFIELD', DEF: 'STARTS AT THE BACK', GK: 'STARTS IN GOAL' };
 const STYLE_ROLE = {
   ROOKIE: 'ST', PROWLER: 'ST', MAGNET: 'ST', THUNDER: 'ST', COMET: 'ST', RAILGUN: 'ST', NOVA: 'ST', ACE: 'ST', SOLARIS: 'ST', ROGUE: 'WING', IRONCLAD: 'DEF',
+  AUGER: 'ST', MIRAGE: 'WING', PULSE: 'MID', LATCH: 'DEF',
   SPRINTER: 'WING', PHANTOM: 'WING', TRICKSTER: 'WING', FEATHER: 'WING', SPARK: 'WING', VORTEX: 'WING', JESTER: 'WING', ZENITH: 'WING',
   ENFORCER: 'MID', MAESTRO: 'MID', BLITZ: 'MID', KESTREL: 'MID', CAPTAIN: 'MID', TEMPEST: 'MID',
   SHAMBLER: 'DEF', WARDEN: 'DEF', ANCHOR: 'DEF', GLACIER: 'DEF', TITAN: 'DEF', SENTINEL: 'DEF', BASTION: 'DEF',
@@ -831,6 +844,68 @@ const ABILITIES = {
     },
     ai(p, m, c) { return (c.hasBall && c.nearOpp < 3.5 && c.oppInFront && c.dGoal > 6) || (c.carrierOpp && c.carrierDist > 2 && c.carrierDist < 6); },
   },
+  /* content pack 2 (Nov 30 2026) */
+  drillShot: { // AUGER
+    name: 'DRILL SHOT', cd: 12, icon: 'shot', big: true, anim: 'burst',
+    desc: 'A spinning shot that bores straight through every defender in its way. Only the keeper can stop it.',
+    use(p, m) {
+      if (!nearBall(p, m)) return NEED_BALL;
+      const ok = m.shootAt(p, aimFor(p, m), 0.95, { trail: '#ff8c42' });
+      if (!ok) return NEED_BALL;
+      m.ball.kick.pierce = true; // Match.ballContacts and updateBlocks let it through outfield players while it is fast
+      FX.sparks(p.pos.x, 0.6, p.pos.z, '#ff8c42', 18, 6, 0.15, 0.5); Sfx.zap();
+      return true;
+    },
+    ai(p, m, c) { return c.hasBall && c.dGoal < 26 && c.angleOK && c.oppInFront; },
+  },
+  afterimage: { // MIRAGE
+    name: 'AFTERIMAGE', cd: 12, icon: 'dash', big: true, anim: 'swipe',
+    desc: 'With the ball: dash to the side and leave a copy of yourself behind. Defenders within 6 blocks chase the copy and lose a second.',
+    use(p, m) {
+      if (m.ball.owner !== p) return NEED_BALL;
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), near = m.opponents(p).filter((o) => !o.isGK && dist2D(o.pos, p.pos) < 6);
+      let side = Math.random() < 0.5 ? -1 : 1;
+      if (near.length) { const o = near.reduce((a, q) => (dist2D(q.pos, p.pos) < dist2D(a.pos, p.pos) ? q : a)); side = (o.pos.x - p.pos.x) * fz - (o.pos.z - p.pos.z) * fx > 0 ? -1 : 1; } // away from the closest one
+      let sx = fz * side, sz = -fx * side;
+      if (Math.abs(p.pos.x + sx * 4) > F.W - 1.5) { sx = -sx; sz = -sz; } // not off the pitch
+      const gx = p.pos.x, gz = p.pos.z;
+      FX.sparks(gx, 1, gz, p.aura, 26, 1.2, 0.18, 0.9); FX.sparks(gx, 1.6, gz, '#ffffff', 10, 0.8, 0.14, 0.7); FX.ring(gx, 0.2, gz, p.aura, 1.1, 18); // the copy flickers where you were (no FX.after: the server never runs FX timers)
+      m.dashP(p, sx * 0.85 + fx * 0.5, sz * 0.85 + fz * 0.5, 18, 0.24);
+      for (const o of near) { o.pickBlock = Math.max(o.pickBlock, 1); if (o.state === 'free' && m.stun(o, 0.9)) m.label(o, 'FOOLED', p.aura); }
+      p.tackleProof = Math.max(p.tackleProof, 0.6); Sfx.dodge();
+      return true;
+    },
+    ai(p, m, c) { return c.hasBall && c.nearOpp < 4; },
+  },
+  heartbeat: { // PULSE
+    name: 'HEARTBEAT', cd: 20, icon: 'buff', anim: 'flex',
+    desc: 'You and every teammate within 14 blocks get full stamina, and their other moves are 3 seconds closer to ready.',
+    use(p, m) {
+      for (const t of m.teams[p.team]) {
+        if (dist2D(t.pos, p.pos) > 14) continue;
+        t.stamina = 100; t.exhausted = false;
+        if (t.abil) for (const a of t.abil) if (a.cd > 0 && a.id !== 'heartbeat') a.cd = Math.max(0, a.cd - 3);
+        FX.ring(t.pos.x, 0.25, t.pos.z, '#ff4d8d', 1.1, 14);
+      }
+      FX.ring(p.pos.x, 0.2, p.pos.z, '#ff4d8d', 6, 30); FX.ring(p.pos.x, 0.3, p.pos.z, '#ffffff', 12, 40); // two rings: a heartbeat
+      Sfx.coin(); return true;
+    },
+    ai(p, m, c) { return p.stamina < 40 || m.teams[p.team].filter((t) => !t.isGK && t.stamina < 40 && dist2D(t.pos, p.pos) < 14).length >= 2; },
+  },
+  tether: { // LATCH
+    name: 'TETHER', cd: 14, icon: 'grab', anim: 'point',
+    desc: 'A chain of light locks onto the opponent with the ball within 9 blocks: for 3s they are 40% slower and you are 25% faster.',
+    use(p, m) {
+      const o = m.ball.owner; if (!o || o.team === p.team || o.isGK) return 'NOBODY TO CATCH';
+      if (dist2D(o.pos, p.pos) > 9) return 'TOO FAR AWAY';
+      if (o.iframes > 0 || o.fx.bubble > 0) return 'THEY DODGED IT';
+      o.fx.tethered = 3; p.fx.chase = 3;
+      for (let k = 1; k <= 6; k++) FX.sparks(lerp(p.pos.x, o.pos.x, k / 6), 1.1, lerp(p.pos.z, o.pos.z, k / 6), '#9cff57', 4, 1.5, 0.12, 0.5);
+      FX.ring(o.pos.x, 0.3, o.pos.z, '#9cff57', 1.3, 18); m.label(o, 'TETHERED', '#9cff57'); Sfx.zap();
+      return true;
+    },
+    ai(p, m, c) { return c.carrierOpp && c.carrierDist > 3 && c.carrierDist < 9; },
+  },
 };
 
 const FLOWS = {
@@ -891,6 +966,10 @@ const AWAKEN_STORY = {
   SOLARIS: ['crowd', 'I WATCHED THE VOXEL CUP FINAL FROM THE TOP SEAT', 'TODAY I PLAY IN IT.'],
   BASTION: ['rain', 'THEY RAN PAST ME LIKE I WAS NOT THERE', 'NOT ONE STEP FURTHER!'],
   AEGIS: ['goal', 'I PROMISED MY TEAM I WOULD KEEP THEM SAFE', 'NOTHING GETS THROUGH MY SHIELD!'],
+  AUGER: ['rain', 'EVERY SHOT I TOOK HIT A DEFENDER', 'NOW THEY GO STRAIGHT THROUGH!'],
+  MIRAGE: ['race', 'I WAS ALWAYS ONE STEP BEHIND THE FASTEST KID', 'NOW YOU CANNOT EVEN TELL WHERE I AM.'],
+  PULSE: ['crowd', 'MY TEAM GAVE UP WHEN WE WERE 3 GOALS DOWN', 'NOT TODAY. KEEP RUNNING. ALL OF YOU!'],
+  LATCH: ['park', 'THE BEST STRIKER IN TOWN RAN RINGS ROUND ME', 'THIS TIME YOU ARE NOT GETTING AWAY.'],
 };
 /** the feint (C): a step-over cut nobody can tackle you through, once every FEINT_CD seconds */
 const FEINT_CD = 5;
@@ -1104,6 +1183,31 @@ Object.assign(SKINS, { // the content pack: fifteen more skins
   DANCE_CELEB: { slot: 'celeb', name: 'DANCE', rarity: 'Rare', celeb: 'dance', desc: 'A side to side dance with your arms in the air.' },
   HEART_CELEB: { slot: 'celeb', name: 'HEART', rarity: 'Legendary', celeb: 'heart', desc: 'Make a heart over your head for the fans. Pink hearts pop up.' },
 });
+Object.assign(SKINS, { // content pack 2 (owner, Nov 30 2026: "more content", "new skins and emotes"): 23 more skins
+  POMPADOUR: { slot: 'hair', name: 'POMPADOUR', rarity: 'Epic', shape: 'pomp' },
+  SPACE_BUNS: { slot: 'hair', name: 'SPACE BUNS', rarity: 'Legendary', shape: 'spacebuns' },
+  MULLET: { slot: 'hair', name: 'MULLET', rarity: 'Rare', shape: 'mullet' },
+  CORAL: { slot: 'color', name: 'CORAL', rarity: 'Rare', hex: '#ff6f61' },
+  NAVY: { slot: 'color', name: 'NAVY', rarity: 'Epic', hex: '#1f2f6b' },
+  ROSE_GOLD: { slot: 'color', name: 'ROSE GOLD', rarity: 'Legendary', hex: '#e8a39b' },
+  COBALT_BOOTS: { slot: 'boots', name: 'COBALT', rarity: 'Rare', hex: '#2050ff' },
+  COPPER_BOOTS: { slot: 'boots', name: 'COPPER', rarity: 'Epic', hex: '#c46a2b' },
+  AURORA_BOOTS: { slot: 'boots', name: 'AURORA', rarity: 'Mythic', hex: '#5effc8', sparkle: true },
+  COPPER_GLOVES: { slot: 'gloves', name: 'COPPER GLOVES', rarity: 'Rare', hex: '#c46a2b' },
+  CANDY_GLOVES: { slot: 'gloves', name: 'CANDY GLOVES', rarity: 'Epic', hex: '#ff7ad9' },
+  EMBER_BAND: { slot: 'acc', name: 'EMBER HEADBAND', rarity: 'Legendary', acc: 'band', hex: '#ff5a1f', glow: 0.45 },
+  FROST_MASK: { slot: 'acc', name: 'FROST MASK', rarity: 'Legendary', acc: 'mask', hex: '#bfe9ff', glow: 0.4 },
+  BRONZE_CHAIN: { slot: 'acc', name: 'BRONZE CHAIN', rarity: 'Rare', acc: 'chain', hex: '#c98a3b' },
+  HEART_SHADES: { slot: 'acc', name: 'HEART SHADES', rarity: 'Epic', acc: 'shades', hex: '#ff4d8d', glow: 0.25 },
+  TIDE_KIT: { slot: 'kit', name: 'TIDE', rarity: 'Epic', pattern: 'waves', trim: '#7fe0ff', desc: 'Waves across the shirt in your team colours, with sea blue trim.' },
+  ARGYLE_KIT: { slot: 'kit', name: 'ARGYLE', rarity: 'Legendary', pattern: 'diamonds', trim: '#ffffff', desc: 'Rows of diamonds in your team colours, with white trim.' },
+  LAVA_BALL: { slot: 'ball', name: 'LAVA', rarity: 'Legendary', ball: ['#2a0e06', '#ff5a1f'], desc: 'Black rock with glowing orange cracks.' },
+  MINT_BALL: { slot: 'ball', name: 'MINT', rarity: 'Rare', ball: ['#b8ffe0', '#0f6b4a'], desc: 'Fresh mint and dark green.' },
+  CARTWHEEL: { slot: 'celeb', name: 'CARTWHEEL', rarity: 'Epic', celeb: 'cartwheel', desc: 'Cartwheel after cartwheel across the grass.' },
+  MOONWALK: { slot: 'celeb', name: 'MOONWALK', rarity: 'Legendary', celeb: 'moonwalk', desc: 'Glide on the spot like the floor is made of ice.' },
+  KARATE: { slot: 'celeb', name: 'KARATE', rarity: 'Rare', celeb: 'karate', desc: 'High kicks and chops, left and right.' },
+  LASSO: { slot: 'celeb', name: 'LASSO', rarity: 'Mythic', celeb: 'lasso', desc: 'Spin an invisible rope over your head, a hand on your hip.' },
+});
 const SKIN_IDS = Object.keys(SKINS).filter((k) => !SKINS[k].base && !SKINS[k].pass && !SKINS[k].obj); // what spins can give (not pass or GOALS rewards)
 const LOCKER_SKIN_IDS = Object.keys(SKINS).filter((k) => !SKINS[k].base);
 /** the concrete colours and shapes a player model is built from: the style's defaults with skins on top */
@@ -1287,7 +1391,7 @@ const ROLE_INFO = { GK: ['KEEPER', 'SAVE THEIR SHOTS'], ST: ['STRIKER', 'SCORE G
 const leadRole = (roles) => roles.filter((r) => r !== 'GK').sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b))[0];
 const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked' && mode !== 'rankedsolo') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
 /* the featured mode changes every 3 hours on a fixed schedule from the clock (UTC), so everyone sees the same one */
-const FEATURED = ['heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
+const FEATURED = ['hot', 'heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
 /** how each mode looks in the menus (owner, Nov 25 2026: "make the ui better especially the mode choosers"): its pixel icon
     (ICON_MAPS, drawn in its colour), its colour, one plain line, and its group in MORE MODES (none: not listed there) */
 const MODE_ART = {
@@ -1295,6 +1399,7 @@ const MODE_ART = {
   lawless: { icon: 'blaster', hex: '#ff8a2a', group: 'party', line: 'Item blocks drop on the pitch: blasters, rocket fists, slime and jetpacks. Gives rewards.' },
   chaos: { icon: 'dice', hex: '#ff5fb0', group: 'new', line: 'The rules change every 25 seconds: moon ball, turbo, giants and more.' },
   bomb: { icon: 'bomb', hex: '#ff8a2a', group: 'new', line: 'The ball is a bomb. If it goes off in your half, they score.' },
+  hot: { icon: 'flame', hex: '#ff5a1f', group: 'new', line: 'The ball is red hot. Hold it for more than 2 seconds and it burns loose. Pass, pass, shoot!' },
   tiny: { icon: 'goal', hex: '#7ff5bd', group: 'new', line: 'Tiny goals and no keepers. Aim carefully.' },
   heist: { icon: 'core', hex: '#b65cff', group: 'party', line: 'Score to take their cores and powers. Win and snap them away.' },
   mega: { icon: 'full', hex: '#2ee38f', group: 'party', line: 'The goal is as wide as the whole pitch.' },
@@ -1488,6 +1593,7 @@ const CHAOS_TWISTS = {
 /* BOMB BALL: the ball is a bomb on a BOMB_FUSE second fuse that burns in open play and starts again at every kickoff.
    When it goes off, everyone within BOMB_R is knocked over and the team in whose half it went off gives away a point */
 const BOMB_FUSE = 15, BOMB_R = 6.5;
+const HOT_HOLD = 2.2; // HOT BALL: seconds you can keep the ball before it burns loose
 const heistValue = (v) => v.reduce((a, r) => a + HEIST_VAL[r], 0);
 function featuredAt(now = Date.now()) { const k = Math.floor(now / FEATURED_MS); return { mode: FEATURED[((k % FEATURED.length) + FEATURED.length) % FEATURED.length], left: (k + 1) * FEATURED_MS - now }; }
 
@@ -1820,7 +1926,10 @@ const tierOf = (rp) => Math.min(5, Math.floor(rp / 100));
 /* each tier is a clear step: bot skill (reactions, passing, tackles, keepers) and how full and loud the stadium is */
 /** quick-chat phrases, the same list on the server and in the game. The first four have keys 1 to 4 */
 /** emotes from the wheel (B, the EMOTE button, D-pad down): you stand and do it for a moment, everyone sees it */
-const EMOTES = [{ id: 'wave', name: 'WAVE' }, { id: 'clap', name: 'CLAP' }, { id: 'robot', name: 'ROBOT' }, { id: 'shush', name: 'SHUSH' }, { id: 'flex', name: 'FLEX' }, { id: 'point', name: 'POINT UP' }, { id: 'salute', name: 'SALUTE' }, { id: 'bow', name: 'BOW' }, { id: 'drums', name: 'AIR DRUMS' }];
+const EMOTES = [{ id: 'wave', name: 'WAVE' }, { id: 'clap', name: 'CLAP' }, { id: 'robot', name: 'ROBOT' }, { id: 'shush', name: 'SHUSH' }, { id: 'flex', name: 'FLEX' }, { id: 'point', name: 'POINT UP' }, { id: 'salute', name: 'SALUTE' }, { id: 'bow', name: 'BOW' }, { id: 'drums', name: 'AIR DRUMS' },
+  { id: 'think', name: 'THINK' }, { id: 'facepalm', name: 'FACEPALM' }, { id: 'thumbs', name: 'THUMBS UP' }]; // content pack 2: three more (keys 0, - and =)
+const EMOTE_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=']; // what the wheel shows
+const EMOTE_CODES = [['Digit1', 'Numpad1'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3'], ['Digit4', 'Numpad4'], ['Digit5', 'Numpad5'], ['Digit6', 'Numpad6'], ['Digit7', 'Numpad7'], ['Digit8', 'Numpad8'], ['Digit9', 'Numpad9'], ['Digit0', 'Numpad0'], ['Minus', 'NumpadSubtract'], ['Equal', 'NumpadAdd']];
 const QUICK_CHAT = ['PASS!', 'NICE!', 'GG', 'ON ME', 'SHOOT!', 'DEFEND!', 'THANKS', 'SORRY'];
 const TIER_SKILL = [0.15, 0.33, 0.5, 0.65, 0.8, 1.0];
 const TIER_FANS = [0.25, 0.36, 0.48, 0.62, 0.8, 1];

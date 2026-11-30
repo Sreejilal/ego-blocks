@@ -52,7 +52,7 @@ function setup(style) {
   for (let i = 0; i < 40; i++) { p.stateT += 1 / 60; p.animate(1 / 60); }
   check('the body moves up and down in animations (a knee slide drops low)', p.P.body.position.y < 0.45, +p.P.body.position.y.toFixed(2));
   const em = G.EMOTES.map((e) => e.id);
-  check('nine emotes, the new ones included', em.length === 9 && ['salute', 'bow', 'drums'].every((k) => em.includes(k)), em);
+  check('nine emotes or more, the new ones included', em.length >= 9 && ['salute', 'bow', 'drums'].every((k) => em.includes(k)), em);
 }
 console.log(results.join('\n'));
 process.exitCode = results.some((r) => r.startsWith('FAIL')) ? 1 : 0;

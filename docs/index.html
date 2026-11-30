@@ -2473,6 +2473,8 @@ function makePlayerSkin(o) {
       }
       case 'flames': { const h = 2 + ((x * 7) % 3) + (x % 2); return r > 9 - h; } // flame tips 2 to 4 rows up from the hem
       case 'stars': return (x * 73 + r * 151) % 17 === 0 || (x * 31 + r * 47) % 23 === 0;
+      case 'waves': return (((r + Math.round(Math.sin((x - 16) * 0.8) * 1.2)) % 4) + 4) % 4 === 0; // content pack 2: wavy bands
+      case 'diamonds': return Math.abs(((x - 16) % 6) - 2.5) + Math.abs((r % 6) - 2.5) < 2; // rows of diamonds
       default: return x === 16 || x === 31; // plain: thin side panels
     }
   };
@@ -4049,6 +4051,9 @@ const HAIR_SHAPES = {
   twintails: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.4, -0.52, -0.1, -0.26, -0.02, 0.06], [0.26, -0.52, -0.1, 0.4, -0.02, 0.06], [-0.27, -0.14, 0.18, 0.27, 0.0, 0.28]],
   wolf: [[-0.27, -0.06, -0.27, 0.27, 0.12, 0.27], [-0.27, -0.36, -0.33, 0.27, 0.0, -0.18], [-0.22, -0.48, -0.34, -0.06, -0.3, -0.22], [0.06, -0.48, -0.34, 0.22, -0.3, -0.22], [-0.3, -0.3, -0.2, -0.2, 0.0, 0.12], [0.2, -0.3, -0.2, 0.3, 0.0, 0.12], [-0.12, 0.12, -0.2, 0.12, 0.2, 0.04]],
   dreads: [[-0.27, -0.05, -0.27, 0.27, 0.1, 0.27], [-0.27, -0.55, -0.3, -0.17, 0.0, -0.2], [-0.06, -0.6, -0.3, 0.06, 0.0, -0.2], [0.17, -0.55, -0.3, 0.27, 0.0, -0.2], [-0.3, -0.45, -0.12, -0.22, 0.0, -0.02], [0.22, -0.45, -0.12, 0.3, 0.0, -0.02], [-0.3, -0.38, 0.08, -0.22, 0.0, 0.16], [0.22, -0.38, 0.08, 0.3, 0.0, 0.16]],
+  pomp: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.2, 0.08, 0.0, 0.2, 0.3, 0.33], [-0.16, 0.24, 0.12, 0.16, 0.36, 0.3]], // content pack 2: a big quiff at the front
+  spacebuns: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.32, 0.04, -0.1, -0.1, 0.26, 0.12], [0.1, 0.04, -0.1, 0.32, 0.26, 0.12]], // two buns on top
+  mullet: [[-0.26, -0.05, -0.26, 0.26, 0.1, 0.26], [-0.25, -0.52, -0.31, 0.25, 0.0, -0.17], [-0.27, -0.2, -0.2, -0.2, 0.0, 0.1], [0.2, -0.2, -0.2, 0.27, 0.0, 0.1]], // short at the front, long at the back
   blaze: [[-0.26, -0.06, -0.26, 0.26, 0.1, 0.26], [-0.18, 0.1, -0.14, -0.04, 0.36, 0.0], [0.04, 0.1, -0.12, 0.18, 0.42, 0.02], [-0.07, 0.1, 0.06, 0.07, 0.32, 0.2], [-0.24, 0.1, 0.0, -0.12, 0.26, 0.14], [0.12, 0.1, -0.24, 0.24, 0.3, -0.1], [-0.26, -0.24, -0.29, 0.26, 0.0, -0.18], [-0.27, -0.12, 0.2, 0.27, 0.02, 0.3]], // tall spikes up, like a flame
 };
 /** headband size: hug the head, or the hair where the band crosses it (head-local y 0.355 to 0.415) */
@@ -4242,6 +4247,8 @@ class Player {
     if (fx.lockdown > 0) m.tackleRange *= 2.3;
     if (fx.slimed > 0) m.speed *= 0.55;
     if (fx.slowed > 0) m.speed *= SLOWMO_SLOW; // inside someone's SLOW-MO
+    if (fx.tethered > 0) m.speed *= 0.6; // LATCH's TETHER holds them
+    if (fx.chase > 0) m.speed *= 1.25; // ...and LATCH runs after them
     if (fx.tempo > 0) m.speed *= 1.25; // MAESTRO's TEMPO
     if (fx.loaded > 0) m.speed *= 1.25; // THUNDER's LOADED
     if (fx.wind > 0) m.stamDrain *= 0.5; // SECOND WIND
@@ -4379,7 +4386,7 @@ class Player {
     // targets
     let bx = run * 0.14, bz = 0, by = 0.72 + Math.abs(Math.cos(this.animPhase)) * 0.05 * run;
     let lL = s * 0.9 * run, lR = -s * 0.9 * run, aL = -s * 0.8 * run, aR = s * 0.8 * run, aLz = 0.06, aRz = -0.06;
-    let hx = 0, hy = 0, lRz = 0, lLz = 0, snapX = false, spinY = 0, ease = 22; // ease: how fast joints reach their targets (quick moves need more)
+    let hx = 0, hy = 0, lRz = 0, lLz = 0, snapX = false, snapZ = false, spinY = 0, ease = 22; // ease: how fast joints reach their targets (quick moves need more)
     if (!this.onGround && st === 'free') { lL = -0.55; lR = 0.35; aL = -0.5; aR = -0.3; aLz = 0.5; aRz = -0.5; }
     if (this.charging) { // winding up: the kicking leg draws back, arms open for balance, body leans back and coils
       const c = this.charge; lR = 0.4 + c * 1.15; lL = -0.12 * c; aLz = 0.7 + 0.45 * c; aRz = -0.35 - 0.35 * c; aL = -0.35 * c; aR = 0.4 * c; bx = -0.05 - c * 0.14; bz = -0.1 * c;
@@ -4508,6 +4515,17 @@ class Player {
           const u = Math.abs(Math.sin(t * 4)); aL = aR = -2.8 + u * 0.25; aLz = 0.35; aRz = -0.35; by = 0.72 + u * 0.06; hx = -0.3;
           const k = Math.floor(t / 0.6);
           if (this._fw !== k) { this._fw = k; const hex = ['#ff4d5e', '#ffd54a', '#4aa8ff', '#7dff6a', '#ff5fb0'][k % 5]; FX.sparks(this.pos.x + rand(-1.5, 1.5), 4.5 + rand(0, 1.5), this.pos.z + rand(-1.5, 1.5), hex, 22, 5, 0.18, 0.8); }
+        } else if (c === 'cartwheel') { // content pack 2 (Nov 30 2026): the four new celebrations and three new emotes
+          const ph = (t % 1.2) / 1.2, f = clamp((ph - 0.1) / 0.6, 0, 1); snapZ = true;
+          bz = f >= 1 ? 0 : TAU * smooth(f); by = 0.72 + Math.sin(Math.PI * f) * 0.55; aLz = 2.6; aRz = -2.6; lLz = 0.5; lRz = -0.5;
+        } else if (c === 'moonwalk') { const w = Math.sin(t * 6); lL = w * 0.5; lR = -w * 0.5; bx = -0.12; aL = -w * 0.4; aR = w * 0.4; aLz = 0.15; aRz = -0.15; by = 0.72 + Math.abs(Math.cos(t * 6)) * 0.03; hy = 0.35;
+        } else if (c === 'karate') {
+          const ph = t % 1, side = ph < 0.5, u = Math.sin(Math.PI * (side ? ph : ph - 0.5) / 0.5); bx = -0.1; hx = -0.05;
+          if (side) { lR = -1.7 * u; aR = -1.5; aRz = -0.2; aL = 0.4; aLz = 0.4; } else { lL = -1.7 * u; aL = -1.5; aLz = 0.2; aR = 0.4; aRz = -0.4; }
+        } else if (c === 'lasso') { aR = -2.9 + 0.25 * Math.sin(t * 10); aRz = 0.35 * Math.cos(t * 10); aL = 0.3; aLz = 0.75; bz = Math.sin(t * 5) * 0.05; lL = Math.max(0, Math.sin(t * 5)) * -0.3; hx = -0.2;
+        } else if (c === 'think') { aR = -2.0; aRz = 0.9; aL = -0.9; aLz = -0.6; hx = 0.12; hy = Math.sin(t * 1.5) * 0.15; bz = Math.sin(t * 1.1) * 0.03; // a hand on the chin
+        } else if (c === 'facepalm') { const k = Math.min(1, t / 0.25); aR = -2.4 * k; aRz = 0.75 * k; aL = 0.15; aLz = 0.25; hx = 0.35 * k; bx = 0.1 * k; hy = Math.sin(t * 3) * 0.12 * k; // a hand over the face, head shaking
+        } else if (c === 'thumbs') { aR = -1.5 + Math.sin(t * 6) * 0.1; aRz = -0.15; aL = 0.2; aLz = 0.3; hx = -0.05; by = 0.72 + Math.abs(Math.sin(t * 6)) * 0.02; // thumbs up
         } else if (c === 'claim') { // OMEGA CORES: catch the core overhead, bring it down, lock it into the band on the left forearm, show it off
           if (t < 0.5) { const k = Math.min(1, t / 0.18); aR = -2.95 * k; aRz = 0.12; aL = 0.15; aLz = 0.2; hx = -0.4 * k; by = 0.72 + 0.06 * k; }
           else if (t < 0.95) { aR = -1.0; aRz = 0.7; aL = -1.05; aLz = -0.45; hx = 0.3; bx = 0.1; }
@@ -4560,8 +4578,10 @@ class Player {
     this.showGun(gun && P.root.visible);
     const k = st === 'frozen' ? 0 : 1 - Math.exp(-ease * dt);
     const r = (o, prop, v) => { o.rotation[prop] += (v - o.rotation[prop]) * k; };
+    if (!snapZ && Math.abs(P.body.rotation.z) > Math.PI) P.body.rotation.z = Math.atan2(Math.sin(P.body.rotation.z), Math.cos(P.body.rotation.z)); // after a CARTWHEEL: the short way back, not a full spin backwards
     r(P.body, 'x', bx); r(P.body, 'z', bz);
     if (snapX) P.body.rotation.x = bx; // full flips are set directly, easing would unwind them
+    if (snapZ) P.body.rotation.z = bz; // the CARTWHEEL too
     P.body.position.y += (by - P.body.position.y) * k;
     r(P.legL, 'x', lL); r(P.legR, 'x', lR); r(P.legR, 'z', lRz); r(P.legL, 'z', lLz); r(P.headP, 'y', hy);
     r(P.armL, 'x', aL); r(P.armR, 'x', aR); r(P.armL, 'z', aLz); r(P.armR, 'z', aRz);
@@ -4913,6 +4933,18 @@ const STYLES = {
   AEGIS: { name: 'AEGIS', rarity: 'Legendary', gk: true, hair: '#e9e4d8', hairShape: 'long', aura: '#ffe066', blurb: 'A keeper like a golden shield. Holds every shot, leaps right across the goal and slows shots down. Its powers work in goal.', abilities: ['ironHands', 'catLeap', 'lastStand'],
     awaken: { move: { name: 'SHIELD WALL', kind: 'fortress', desc: 'Every opponent near you slows right down for 3s.' }, name: 'GUARDIAN', desc: '+12% speed, and abilities recharge faster.', mods: { speed: 1.12, cdRate: 1.3 } } },
 };
+/* content pack 2 (owner, Nov 30 2026: "more content!!!"): four more characters, one for each outfield spot, each with a move
+   nobody else has (DRILL SHOT, AFTERIMAGE, HEARTBEAT, TETHER) */
+Object.assign(STYLES, {
+  AUGER: { name: 'AUGER', rarity: 'Legendary', hair: '#3a2a1e', hairShape: 'topknot', aura: '#ff8c42', blurb: 'A striker who goes straight through. Spinning shots bore through every defender in the way.', abilities: ['drillShot', 'quickShot', 'scent'],
+    awaken: { move: { name: 'BREAKTHROUGH', kind: 'bolt', desc: 'A straight shot so hard the keeper cannot catch it.' }, name: 'CORE DRILL', desc: '+20% shot power and 8% faster.', mods: { shot: 1.2, speed: 1.08 } } },
+  MIRAGE: { name: 'MIRAGE', rarity: 'Mythic', hair: '#f6d28b', hairShape: 'curtains', aura: '#ffd27a', blurb: 'A winger made of heat haze. Defenders chase a copy while the real one is already gone.', abilities: ['afterimage', 'cutInside', 'zigzag'],
+    awaken: { move: { name: 'HEAT HAZE', kind: 'shadow', desc: 'Flash forward and freeze every defender near you.' }, name: 'SHIMMER', desc: '+15% speed, and your feint recharges three times as fast.', perk: 'dodge', mods: { speed: 1.15 } } },
+  PULSE: { name: 'PULSE', rarity: 'Rare', hair: '#c2185b', hairShape: 'braids', aura: '#ff4d8d', blurb: 'The heartbeat of the team. Keeps everyone running and gets the moves ready again.', abilities: ['heartbeat', 'snapPass', 'rally'],
+    awaken: { move: { name: 'ADRENALINE', kind: 'symphony', desc: 'Your whole team bursts away, and you see every passing lane.' }, name: 'RHYTHM', desc: 'Abilities recharge faster, and sprinting costs half the stamina.', mods: { cdRate: 1.3, stamDrain: 0.5 } } },
+  LATCH: { name: 'LATCH', rarity: 'Epic', hair: '#20242c', hairShape: 'wolf', aura: '#9cff57', blurb: 'A defender who never lets go. Chains the attacker down, then pokes the ball away.', abilities: ['tether', 'poke', 'clearance'],
+    awaken: { move: { name: 'LOCKJAW', kind: 'steal', desc: 'Lunge at a carrier up to 10 blocks away and take the ball.' }, name: 'GRIP', desc: 'Tackles reach 35% further, and nobody can tackle you.', perk: 'tank', mods: { tackleRange: 1.35 } } },
+});
 /* STORY characters (owner, Nov 25 2026: "one time only characters"): you only get them by finishing a STORY chapter. Never in
    spins, never on bots, never for blueprints (story: true) */
 Object.assign(STYLES, {
@@ -4929,6 +4961,7 @@ const ROLES = { ST: { name: 'STRIKER', spots: ['ST', 'FW'] }, WING: { name: 'WIN
 const ROLE_WHERE = { ST: 'STARTS UP FRONT', WING: 'STARTS ON THE WING', MID: 'STARTS IN MIDFIELD', DEF: 'STARTS AT THE BACK', GK: 'STARTS IN GOAL' };
 const STYLE_ROLE = {
   ROOKIE: 'ST', PROWLER: 'ST', MAGNET: 'ST', THUNDER: 'ST', COMET: 'ST', RAILGUN: 'ST', NOVA: 'ST', ACE: 'ST', SOLARIS: 'ST', ROGUE: 'WING', IRONCLAD: 'DEF',
+  AUGER: 'ST', MIRAGE: 'WING', PULSE: 'MID', LATCH: 'DEF',
   SPRINTER: 'WING', PHANTOM: 'WING', TRICKSTER: 'WING', FEATHER: 'WING', SPARK: 'WING', VORTEX: 'WING', JESTER: 'WING', ZENITH: 'WING',
   ENFORCER: 'MID', MAESTRO: 'MID', BLITZ: 'MID', KESTREL: 'MID', CAPTAIN: 'MID', TEMPEST: 'MID',
   SHAMBLER: 'DEF', WARDEN: 'DEF', ANCHOR: 'DEF', GLACIER: 'DEF', TITAN: 'DEF', SENTINEL: 'DEF', BASTION: 'DEF',
@@ -5677,6 +5710,68 @@ const ABILITIES = {
     },
     ai(p, m, c) { return (c.hasBall && c.nearOpp < 3.5 && c.oppInFront && c.dGoal > 6) || (c.carrierOpp && c.carrierDist > 2 && c.carrierDist < 6); },
   },
+  /* content pack 2 (Nov 30 2026) */
+  drillShot: { // AUGER
+    name: 'DRILL SHOT', cd: 12, icon: 'shot', big: true, anim: 'burst',
+    desc: 'A spinning shot that bores straight through every defender in its way. Only the keeper can stop it.',
+    use(p, m) {
+      if (!nearBall(p, m)) return NEED_BALL;
+      const ok = m.shootAt(p, aimFor(p, m), 0.95, { trail: '#ff8c42' });
+      if (!ok) return NEED_BALL;
+      m.ball.kick.pierce = true; // Match.ballContacts and updateBlocks let it through outfield players while it is fast
+      FX.sparks(p.pos.x, 0.6, p.pos.z, '#ff8c42', 18, 6, 0.15, 0.5); Sfx.zap();
+      return true;
+    },
+    ai(p, m, c) { return c.hasBall && c.dGoal < 26 && c.angleOK && c.oppInFront; },
+  },
+  afterimage: { // MIRAGE
+    name: 'AFTERIMAGE', cd: 12, icon: 'dash', big: true, anim: 'swipe',
+    desc: 'With the ball: dash to the side and leave a copy of yourself behind. Defenders within 6 blocks chase the copy and lose a second.',
+    use(p, m) {
+      if (m.ball.owner !== p) return NEED_BALL;
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), near = m.opponents(p).filter((o) => !o.isGK && dist2D(o.pos, p.pos) < 6);
+      let side = Math.random() < 0.5 ? -1 : 1;
+      if (near.length) { const o = near.reduce((a, q) => (dist2D(q.pos, p.pos) < dist2D(a.pos, p.pos) ? q : a)); side = (o.pos.x - p.pos.x) * fz - (o.pos.z - p.pos.z) * fx > 0 ? -1 : 1; } // away from the closest one
+      let sx = fz * side, sz = -fx * side;
+      if (Math.abs(p.pos.x + sx * 4) > F.W - 1.5) { sx = -sx; sz = -sz; } // not off the pitch
+      const gx = p.pos.x, gz = p.pos.z;
+      FX.sparks(gx, 1, gz, p.aura, 26, 1.2, 0.18, 0.9); FX.sparks(gx, 1.6, gz, '#ffffff', 10, 0.8, 0.14, 0.7); FX.ring(gx, 0.2, gz, p.aura, 1.1, 18); // the copy flickers where you were (no FX.after: the server never runs FX timers)
+      m.dashP(p, sx * 0.85 + fx * 0.5, sz * 0.85 + fz * 0.5, 18, 0.24);
+      for (const o of near) { o.pickBlock = Math.max(o.pickBlock, 1); if (o.state === 'free' && m.stun(o, 0.9)) m.label(o, 'FOOLED', p.aura); }
+      p.tackleProof = Math.max(p.tackleProof, 0.6); Sfx.dodge();
+      return true;
+    },
+    ai(p, m, c) { return c.hasBall && c.nearOpp < 4; },
+  },
+  heartbeat: { // PULSE
+    name: 'HEARTBEAT', cd: 20, icon: 'buff', anim: 'flex',
+    desc: 'You and every teammate within 14 blocks get full stamina, and their other moves are 3 seconds closer to ready.',
+    use(p, m) {
+      for (const t of m.teams[p.team]) {
+        if (dist2D(t.pos, p.pos) > 14) continue;
+        t.stamina = 100; t.exhausted = false;
+        if (t.abil) for (const a of t.abil) if (a.cd > 0 && a.id !== 'heartbeat') a.cd = Math.max(0, a.cd - 3);
+        FX.ring(t.pos.x, 0.25, t.pos.z, '#ff4d8d', 1.1, 14);
+      }
+      FX.ring(p.pos.x, 0.2, p.pos.z, '#ff4d8d', 6, 30); FX.ring(p.pos.x, 0.3, p.pos.z, '#ffffff', 12, 40); // two rings: a heartbeat
+      Sfx.coin(); return true;
+    },
+    ai(p, m, c) { return p.stamina < 40 || m.teams[p.team].filter((t) => !t.isGK && t.stamina < 40 && dist2D(t.pos, p.pos) < 14).length >= 2; },
+  },
+  tether: { // LATCH
+    name: 'TETHER', cd: 14, icon: 'grab', anim: 'point',
+    desc: 'A chain of light locks onto the opponent with the ball within 9 blocks: for 3s they are 40% slower and you are 25% faster.',
+    use(p, m) {
+      const o = m.ball.owner; if (!o || o.team === p.team || o.isGK) return 'NOBODY TO CATCH';
+      if (dist2D(o.pos, p.pos) > 9) return 'TOO FAR AWAY';
+      if (o.iframes > 0 || o.fx.bubble > 0) return 'THEY DODGED IT';
+      o.fx.tethered = 3; p.fx.chase = 3;
+      for (let k = 1; k <= 6; k++) FX.sparks(lerp(p.pos.x, o.pos.x, k / 6), 1.1, lerp(p.pos.z, o.pos.z, k / 6), '#9cff57', 4, 1.5, 0.12, 0.5);
+      FX.ring(o.pos.x, 0.3, o.pos.z, '#9cff57', 1.3, 18); m.label(o, 'TETHERED', '#9cff57'); Sfx.zap();
+      return true;
+    },
+    ai(p, m, c) { return c.carrierOpp && c.carrierDist > 3 && c.carrierDist < 9; },
+  },
 };
 
 const FLOWS = {
@@ -5737,6 +5832,10 @@ const AWAKEN_STORY = {
   SOLARIS: ['crowd', 'I WATCHED THE VOXEL CUP FINAL FROM THE TOP SEAT', 'TODAY I PLAY IN IT.'],
   BASTION: ['rain', 'THEY RAN PAST ME LIKE I WAS NOT THERE', 'NOT ONE STEP FURTHER!'],
   AEGIS: ['goal', 'I PROMISED MY TEAM I WOULD KEEP THEM SAFE', 'NOTHING GETS THROUGH MY SHIELD!'],
+  AUGER: ['rain', 'EVERY SHOT I TOOK HIT A DEFENDER', 'NOW THEY GO STRAIGHT THROUGH!'],
+  MIRAGE: ['race', 'I WAS ALWAYS ONE STEP BEHIND THE FASTEST KID', 'NOW YOU CANNOT EVEN TELL WHERE I AM.'],
+  PULSE: ['crowd', 'MY TEAM GAVE UP WHEN WE WERE 3 GOALS DOWN', 'NOT TODAY. KEEP RUNNING. ALL OF YOU!'],
+  LATCH: ['park', 'THE BEST STRIKER IN TOWN RAN RINGS ROUND ME', 'THIS TIME YOU ARE NOT GETTING AWAY.'],
 };
 /** the feint (C): a step-over cut nobody can tackle you through, once every FEINT_CD seconds */
 const FEINT_CD = 5;
@@ -5950,6 +6049,31 @@ Object.assign(SKINS, { // the content pack: fifteen more skins
   DANCE_CELEB: { slot: 'celeb', name: 'DANCE', rarity: 'Rare', celeb: 'dance', desc: 'A side to side dance with your arms in the air.' },
   HEART_CELEB: { slot: 'celeb', name: 'HEART', rarity: 'Legendary', celeb: 'heart', desc: 'Make a heart over your head for the fans. Pink hearts pop up.' },
 });
+Object.assign(SKINS, { // content pack 2 (owner, Nov 30 2026: "more content", "new skins and emotes"): 23 more skins
+  POMPADOUR: { slot: 'hair', name: 'POMPADOUR', rarity: 'Epic', shape: 'pomp' },
+  SPACE_BUNS: { slot: 'hair', name: 'SPACE BUNS', rarity: 'Legendary', shape: 'spacebuns' },
+  MULLET: { slot: 'hair', name: 'MULLET', rarity: 'Rare', shape: 'mullet' },
+  CORAL: { slot: 'color', name: 'CORAL', rarity: 'Rare', hex: '#ff6f61' },
+  NAVY: { slot: 'color', name: 'NAVY', rarity: 'Epic', hex: '#1f2f6b' },
+  ROSE_GOLD: { slot: 'color', name: 'ROSE GOLD', rarity: 'Legendary', hex: '#e8a39b' },
+  COBALT_BOOTS: { slot: 'boots', name: 'COBALT', rarity: 'Rare', hex: '#2050ff' },
+  COPPER_BOOTS: { slot: 'boots', name: 'COPPER', rarity: 'Epic', hex: '#c46a2b' },
+  AURORA_BOOTS: { slot: 'boots', name: 'AURORA', rarity: 'Mythic', hex: '#5effc8', sparkle: true },
+  COPPER_GLOVES: { slot: 'gloves', name: 'COPPER GLOVES', rarity: 'Rare', hex: '#c46a2b' },
+  CANDY_GLOVES: { slot: 'gloves', name: 'CANDY GLOVES', rarity: 'Epic', hex: '#ff7ad9' },
+  EMBER_BAND: { slot: 'acc', name: 'EMBER HEADBAND', rarity: 'Legendary', acc: 'band', hex: '#ff5a1f', glow: 0.45 },
+  FROST_MASK: { slot: 'acc', name: 'FROST MASK', rarity: 'Legendary', acc: 'mask', hex: '#bfe9ff', glow: 0.4 },
+  BRONZE_CHAIN: { slot: 'acc', name: 'BRONZE CHAIN', rarity: 'Rare', acc: 'chain', hex: '#c98a3b' },
+  HEART_SHADES: { slot: 'acc', name: 'HEART SHADES', rarity: 'Epic', acc: 'shades', hex: '#ff4d8d', glow: 0.25 },
+  TIDE_KIT: { slot: 'kit', name: 'TIDE', rarity: 'Epic', pattern: 'waves', trim: '#7fe0ff', desc: 'Waves across the shirt in your team colours, with sea blue trim.' },
+  ARGYLE_KIT: { slot: 'kit', name: 'ARGYLE', rarity: 'Legendary', pattern: 'diamonds', trim: '#ffffff', desc: 'Rows of diamonds in your team colours, with white trim.' },
+  LAVA_BALL: { slot: 'ball', name: 'LAVA', rarity: 'Legendary', ball: ['#2a0e06', '#ff5a1f'], desc: 'Black rock with glowing orange cracks.' },
+  MINT_BALL: { slot: 'ball', name: 'MINT', rarity: 'Rare', ball: ['#b8ffe0', '#0f6b4a'], desc: 'Fresh mint and dark green.' },
+  CARTWHEEL: { slot: 'celeb', name: 'CARTWHEEL', rarity: 'Epic', celeb: 'cartwheel', desc: 'Cartwheel after cartwheel across the grass.' },
+  MOONWALK: { slot: 'celeb', name: 'MOONWALK', rarity: 'Legendary', celeb: 'moonwalk', desc: 'Glide on the spot like the floor is made of ice.' },
+  KARATE: { slot: 'celeb', name: 'KARATE', rarity: 'Rare', celeb: 'karate', desc: 'High kicks and chops, left and right.' },
+  LASSO: { slot: 'celeb', name: 'LASSO', rarity: 'Mythic', celeb: 'lasso', desc: 'Spin an invisible rope over your head, a hand on your hip.' },
+});
 const SKIN_IDS = Object.keys(SKINS).filter((k) => !SKINS[k].base && !SKINS[k].pass && !SKINS[k].obj); // what spins can give (not pass or GOALS rewards)
 const LOCKER_SKIN_IDS = Object.keys(SKINS).filter((k) => !SKINS[k].base);
 /** the concrete colours and shapes a player model is built from: the style's defaults with skins on top */
@@ -6133,7 +6257,7 @@ const ROLE_INFO = { GK: ['KEEPER', 'SAVE THEIR SHOTS'], ST: ['STRIKER', 'SCORE G
 const leadRole = (roles) => roles.filter((r) => r !== 'GK').sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b))[0];
 const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked' && mode !== 'rankedsolo') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
 /* the featured mode changes every 3 hours on a fixed schedule from the clock (UTC), so everyone sees the same one */
-const FEATURED = ['heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
+const FEATURED = ['hot', 'heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
 /** how each mode looks in the menus (owner, Nov 25 2026: "make the ui better especially the mode choosers"): its pixel icon
     (ICON_MAPS, drawn in its colour), its colour, one plain line, and its group in MORE MODES (none: not listed there) */
 const MODE_ART = {
@@ -6141,6 +6265,7 @@ const MODE_ART = {
   lawless: { icon: 'blaster', hex: '#ff8a2a', group: 'party', line: 'Item blocks drop on the pitch: blasters, rocket fists, slime and jetpacks. Gives rewards.' },
   chaos: { icon: 'dice', hex: '#ff5fb0', group: 'new', line: 'The rules change every 25 seconds: moon ball, turbo, giants and more.' },
   bomb: { icon: 'bomb', hex: '#ff8a2a', group: 'new', line: 'The ball is a bomb. If it goes off in your half, they score.' },
+  hot: { icon: 'flame', hex: '#ff5a1f', group: 'new', line: 'The ball is red hot. Hold it for more than 2 seconds and it burns loose. Pass, pass, shoot!' },
   tiny: { icon: 'goal', hex: '#7ff5bd', group: 'new', line: 'Tiny goals and no keepers. Aim carefully.' },
   heist: { icon: 'core', hex: '#b65cff', group: 'party', line: 'Score to take their cores and powers. Win and snap them away.' },
   mega: { icon: 'full', hex: '#2ee38f', group: 'party', line: 'The goal is as wide as the whole pitch.' },
@@ -6334,6 +6459,7 @@ const CHAOS_TWISTS = {
 /* BOMB BALL: the ball is a bomb on a BOMB_FUSE second fuse that burns in open play and starts again at every kickoff.
    When it goes off, everyone within BOMB_R is knocked over and the team in whose half it went off gives away a point */
 const BOMB_FUSE = 15, BOMB_R = 6.5;
+const HOT_HOLD = 2.2; // HOT BALL: seconds you can keep the ball before it burns loose
 const heistValue = (v) => v.reduce((a, r) => a + HEIST_VAL[r], 0);
 function featuredAt(now = Date.now()) { const k = Math.floor(now / FEATURED_MS); return { mode: FEATURED[((k % FEATURED.length) + FEATURED.length) % FEATURED.length], left: (k + 1) * FEATURED_MS - now }; }
 
@@ -6666,7 +6792,10 @@ const tierOf = (rp) => Math.min(5, Math.floor(rp / 100));
 /* each tier is a clear step: bot skill (reactions, passing, tackles, keepers) and how full and loud the stadium is */
 /** quick-chat phrases, the same list on the server and in the game. The first four have keys 1 to 4 */
 /** emotes from the wheel (B, the EMOTE button, D-pad down): you stand and do it for a moment, everyone sees it */
-const EMOTES = [{ id: 'wave', name: 'WAVE' }, { id: 'clap', name: 'CLAP' }, { id: 'robot', name: 'ROBOT' }, { id: 'shush', name: 'SHUSH' }, { id: 'flex', name: 'FLEX' }, { id: 'point', name: 'POINT UP' }, { id: 'salute', name: 'SALUTE' }, { id: 'bow', name: 'BOW' }, { id: 'drums', name: 'AIR DRUMS' }];
+const EMOTES = [{ id: 'wave', name: 'WAVE' }, { id: 'clap', name: 'CLAP' }, { id: 'robot', name: 'ROBOT' }, { id: 'shush', name: 'SHUSH' }, { id: 'flex', name: 'FLEX' }, { id: 'point', name: 'POINT UP' }, { id: 'salute', name: 'SALUTE' }, { id: 'bow', name: 'BOW' }, { id: 'drums', name: 'AIR DRUMS' },
+  { id: 'think', name: 'THINK' }, { id: 'facepalm', name: 'FACEPALM' }, { id: 'thumbs', name: 'THUMBS UP' }]; // content pack 2: three more (keys 0, - and =)
+const EMOTE_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=']; // what the wheel shows
+const EMOTE_CODES = [['Digit1', 'Numpad1'], ['Digit2', 'Numpad2'], ['Digit3', 'Numpad3'], ['Digit4', 'Numpad4'], ['Digit5', 'Numpad5'], ['Digit6', 'Numpad6'], ['Digit7', 'Numpad7'], ['Digit8', 'Numpad8'], ['Digit9', 'Numpad9'], ['Digit0', 'Numpad0'], ['Minus', 'NumpadSubtract'], ['Equal', 'NumpadAdd']];
 const QUICK_CHAT = ['PASS!', 'NICE!', 'GG', 'ON ME', 'SHOOT!', 'DEFEND!', 'THANKS', 'SORRY'];
 const TIER_SKILL = [0.15, 0.33, 0.5, 0.65, 0.8, 1.0];
 const TIER_FANS = [0.25, 0.36, 0.48, 0.62, 0.8, 1];
@@ -6695,7 +6824,7 @@ function poolFor(kind, rarityIdx) {
    Match: rules, possession, kicking, tackling, abilities, goals,
    restarts, Flow, Lawless items
    ===================================================================== */
-const Hud = { toast() {}, label() {}, banner() {}, goal() {}, flowReady() {}, cutin() {}, freeKick() {}, awaken() {}, lightning() {}, steal() {}, bomb() {}, switched() {} }; // filled in by the UI
+const Hud = { toast() {}, label() {}, banner() {}, goal() {}, flowReady() {}, cutin() {}, freeKick() {}, awaken() {}, lightning() {}, steal() {}, bomb() {}, burn() {}, switched() {} }; // filled in by the UI
 const BOT_NAMES = ['BLOK', 'CUBO', 'PIXL', 'VOXX', 'CHUNK', 'BRIK', 'TILE', 'STAK', 'OBBY', 'GRAV', 'LOAM', 'SLAB', 'COBB', 'FLINT', 'QUARTZ', 'MOSS', 'DUSK', 'EMBR', 'RUNE', 'KRYS', 'BYTE', 'NOVA', 'REDS', 'TUFF'];
 const MODES = {
   // rewards: offline, only these full-time matches give rewards (online with friends, every mode does)
@@ -6714,6 +6843,7 @@ const MODES = {
   mega: { name: 'MEGA GOAL', ranked: false, items: false, goalW: F.W - F.POST, tip: 'THE GOAL IS AS WIDE AS THE PITCH' },
   chaos: { name: 'CHAOS', ranked: false, items: false, chaos: true, tip: 'THE RULES CHANGE EVERY 25 SECONDS' },
   bomb: { name: 'BOMB BALL', ranked: false, items: false, bomb: true, tip: 'THE BALL IS A BOMB · IF IT GOES OFF IN YOUR HALF, THEY SCORE' },
+  hot: { name: 'HOT BALL', ranked: false, items: false, hot: true, tip: 'THE BALL IS RED HOT · HOLD IT OVER 2 SECONDS AND IT BURNS LOOSE' }, // owner, Nov 30 2026: "more content"
   drillrun: { name: 'SPRINT DRILL', ranked: false, items: false, drill: 'run' },
   drilldef: { name: 'DEFENDING DRILL', ranked: false, items: false, drill: 'def' },
   drillgk: { name: 'DEFENDING DRILL: IN GOAL', ranked: false, items: false, drill: 'def', keeper: true }, // the same drill, you in goal
@@ -6759,6 +6889,7 @@ class Match {
     if (this.cfg.heist) this.buildHeist();
     if (this.cfg.chaos) this.chaos = { on: null, t: CHAOS_FIRST, last: null };
     if (this.cfg.bomb) this.bomb = { t: BOMB_FUSE };
+    if (this.cfg.hot) this.hot = { t: 0, by: null }; // HOT BALL: how long the one with the ball has held it
     this.growth = !opts.humans && opts.growth ? opts.growth : null; // PLAYER RANKS: your characters' ranks (offline only)
     this.buildTeams(opts);
     // TIREDNESS (owner: "subs are useless"): your MY CLUB matches wear every bot down, so fresh legs from the bench matter;
@@ -7009,6 +7140,7 @@ class Match {
     if (this.heist) this.updateHeist(dt);
     if (this.chaos) this.updateChaos(dt);
     if (this.bomb) this.updateBomb(dt);
+    if (this.hot) this.updateHot(dt);
 
     for (const p of this.players) { p.tickTimers(dt); p.computeMods(); }
     if (ph === 'play' || ph === 'out' || ph === 'goal') AI.update(this, dt);
@@ -8150,6 +8282,7 @@ class Match {
       }
       if (!(p.fx.block > 0) || p.state !== 'free' || b.owner || b.vel.lengthSq() < 36) continue;
       const k = b.kick; if (k && k.by && k.by.team === p.team) continue;
+      if (k && k.pierce && b.vel.lengthSq() > 144) continue; // a DRILL SHOT goes through blocks too
       if (dist2D(b.pos, p.pos) < 1.7 && b.pos.y < 2.3) {
         b.vel.set(0, 0, 0); this.possess(p); p.fx.block = 0;
         this.label(p, 'BLOCKED', p.aura); FX.ring(p.pos.x, 0.3, p.pos.z, p.aura, 1.8, 24); Sfx.save();
@@ -8503,6 +8636,27 @@ class Match {
     if (this.phase === 'play') { this.bomb.t -= dt; if (this.bomb.t <= 0) { this.bombGoesOff(); return; } }
     bombFx(this, dt);
   }
+  /** HOT BALL (owner, Nov 30 2026: "more content", a new mode): nobody can keep the ball longer than HOT_HOLD seconds or it
+      burns loose and bounces away (a keeper holding it in their box, a set piece and kickoffs do not count) */
+  updateHot(dt) {
+    const H = this.hot, b = this.ball, o = b.owner;
+    if (this.phase !== 'play' || !o || o.setPiece || this.safeGK(o)) { H.t = 0; H.by = null; }
+    else {
+      if (H.by !== o) { H.by = o; H.t = 0; }
+      H.t += dt;
+      if (H.t >= HOT_HOLD) this.burnLoose(o);
+    }
+    hotFx(this, dt);
+  }
+  /** too hot to hold: the ball jumps off their foot (they cannot touch it for a moment) */
+  burnLoose(o) {
+    const b = this.ball, H = this.hot;
+    b.release(); const a = o.yaw + rand(-1.2, 1.2);
+    b.vel.set(Math.sin(a) * 6, 6.5, Math.cos(a) * 6); b.kick = { by: o, type: 'loose', t: this.time };
+    o.pickBlock = Math.max(o.pickBlock, 0.9); H.t = 0; H.by = null;
+    this.label(o, 'TOO HOT!', '#ff5a1f', 1.2); if (o.isHuman) this.toast('TOO HOT! PASS IT QUICKER', 'bad', o);
+    Hud.burn(b.pos.x, b.pos.z);
+  }
   /** the ball goes off: everyone near is knocked over and the team in whose half it was gives away a point (team 0 defends -Z) */
   bombGoesOff() {
     const b = this.ball, x = b.pos.x, z = b.pos.z, bombed = z < 0 ? 0 : 1, team = 1 - bombed;
@@ -8614,8 +8768,9 @@ class Match {
     if (b.owner) return;
     for (const gk of [this.keeperOf(0), this.keeperOf(1)]) { if (!gk) continue; this.keeperContact(gk); if (b.owner) return; }
     let best = null, bd = 1e9;
+    const pierce = !!(b.kick && b.kick.pierce && b.vel.lengthSq() > 144); // AUGER's DRILL SHOT: through every outfield player while it is fast
     for (const p of this.players) {
-      if (!this.canPick(p) || p === b.ignore) continue;
+      if (!this.canPick(p) || p === b.ignore || (pierce && !p.isGK)) continue;
       const hd = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z), relY = b.pos.y - p.pos.y;
       const sky = p.fx.skyTrap > 0;
       const reach = sky ? 1.75 : p.isHuman ? 1.0 : 0.92;
@@ -8629,7 +8784,7 @@ class Match {
     }
     if (best) { this.possess(best); return; }
     for (const p of this.players) {
-      if (p === b.ignore) continue;
+      if (p === b.ignore || (pierce && !p.isGK)) continue;
       const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, hd = Math.hypot(dx, dz), relY = b.pos.y - p.pos.y;
       const R = P_R + BALL_R;
       const top = p.wall || p.inWall || p.isGK ? P_H : P_H + BALL_R; // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on) // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on)
@@ -9160,6 +9315,19 @@ function bombFx(m, dt) {
   if (B.fx <= 0) { B.fx = B.t < 3 ? 0.04 : B.t < 7 ? 0.08 : 0.16; FX.sparks(b.pos.x, b.pos.y + 0.4, b.pos.z, B.t < 3 ? '#ff3d3d' : '#ffb02e', 3, 2.5, 0.08, 0.3); }
   if (B.tk <= 0 && B.t < 6) { B.tk = B.t < 3 ? 0.25 : 0.5; Sfx.tick(); }
 }
+/** HOT BALL: the ball smokes, then glows and spits sparks as it heats up (offline from Match.updateHot, online from Net.frame
+    with the heat from the snapshots) */
+function hotFx(m, dt) {
+  const H = m.hot, b = m.ball;
+  if (!H || m.phase !== 'play') return;
+  const k = H.t / HOT_HOLD; H.fx = (H.fx || 0) - dt;
+  if (H.fx <= 0) {
+    H.fx = k > 0.75 ? 0.03 : k > 0.4 ? 0.06 : 0.14;
+    FX.sparks(b.pos.x, b.pos.y + 0.25, b.pos.z, k > 0.75 ? '#ff2a1a' : k > 0.4 ? '#ff7a1a' : '#ffc23d', k > 0.4 ? 3 : 1, 1.6 + k * 2, 0.08, 0.35);
+  }
+}
+/** HOT BALL: the ball burns loose (offline Hud.burn, online the 'burn' event) */
+function hotBurst(x, z) { FX.sparks(x, 0.8, z, '#ff5a1f', 26, 6, 0.2, 0.6); FX.ring(x, 0.25, z, '#ffb02e', 1.8, 22); Sfx.zap(); }
 /** BOMB BALL: the blast where the ball went off (offline Hud.bomb, online the 'bomb' event) */
 function bombBlast(x, z) {
   FX.sparks(x, 0.8, z, '#ffb02e', 60, 12, 0.3, 0.9); FX.sparks(x, 0.8, z, '#ff3d3d', 40, 9, 0.25, 0.7);
@@ -13482,7 +13650,7 @@ document.addEventListener('visibilitychange', () => Music.apply()); // quiet whi
    ===================================================================== */
 const NET_STATES = ['free', 'dash', 'slide', 'dive', 'down', 'stun', 'frozen', 'celebrate', 'kickoff', 'hold', 'windup', 'awaken', 'emote'];
 const NET_KICKS = [null, 'backheel', 'rabona', 'outside', 'nolook', 'throw', 'strike'];
-const NET_MODES = [['quick', 'QUICK'], ['chaos', 'CHAOS'], ['bomb', 'BOMB BALL'], ['tiny', 'TINY GOALS'], ['heist', 'OMEGA CORES'], ['mega', 'MEGA GOAL'], ['koth', 'KING OF THE HILL'], ['volleys', 'VOLLEYS ONLY'], ['duel', '1V1 DUEL'], ['golden', 'GOLDEN GOAL'], ['nokeep', 'NO KEEPERS'], ['turbo', 'TURBO'], ['moon', 'MOON BALL']];
+const NET_MODES = [['quick', 'QUICK'], ['chaos', 'CHAOS'], ['bomb', 'BOMB BALL'], ['tiny', 'TINY GOALS'], ['heist', 'OMEGA CORES'], ['mega', 'MEGA GOAL'], ['koth', 'KING OF THE HILL'], ['volleys', 'VOLLEYS ONLY'], ['duel', '1V1 DUEL'], ['golden', 'GOLDEN GOAL'], ['nokeep', 'NO KEEPERS'], ['turbo', 'TURBO'], ['moon', 'MOON BALL'], ['hot', 'HOT BALL']];
 const NET_FLY = 2.4; // online: the camera flight at the start of a match (inside the server's first kickoff wait, so nobody loses play time)
 const NET_DELAY = 0.12; // the least the picture runs behind the server (more on a jittery connection: Net.delay)
 const NET_COAST = 0.1; // a late snapshot: everything keeps moving the way it was going for up to this long instead of freezing
@@ -13509,6 +13677,7 @@ class NetMatch {
     if (this.cfg.heist) { this.heist = { v: [HEIST_START.slice(), HEIST_START.slice()], jack: 0 }; this.vaultView = new VaultView(this); } // OMEGA CORES: the cores come with the snapshots
     if (this.cfg.chaos) this.chaos = { on: null }; // CHAOS: the twist comes with the snapshots (tw)
     if (this.cfg.bomb) this.bomb = { t: BOMB_FUSE }; // BOMB BALL: the fuse too (bm)
+    if (this.cfg.hot) this.hot = { t: 0 }; // HOT BALL: the heat too (ht)
   }
   twist() { return this.chaos && this.chaos.on ? CHAOS_TWISTS[this.chaos.on] : null; }
   /** a friend joined mid-match and took over player i (a bot): build that player again in their style and look */
@@ -14034,6 +14203,7 @@ const Net = {
     else if (e.e === 'goal') { nm.lastGoal = { team: e.team, scorer: P(e.s) }; UI.goalBanner(e.team, P(e.s), P(e.a), e.own); Sfx.roar(1); Sfx.whistle(1); World.excite[e.team] = 1; if (P(e.s) === nm.human) Shake.add(0.5); }
     else if (e.e === 'toast') UI.toast(e.text, e.cls);
     else if (e.e === 'bomb') bombBlast(e.x, e.z); // BOMB BALL: it went off
+    else if (e.e === 'burn') hotBurst(e.x, e.z); // HOT BALL: it burned loose
     else if (e.e === 'idle') this.idleWarn('ARE YOU THERE?', 'MOVE OR PRESS ANY BUTTON. A BOT TAKES OVER IN ' + e.s, true);
     else if (e.e === 'idleok') this.idleWarn(null);
     else if (e.e === 'bot') this.idleWarn('A BOT IS PLAYING FOR YOU', 'PRESS ANY BUTTON TO PLAY AGAIN. NO REWARDS THIS MATCH.', true);
@@ -14104,6 +14274,7 @@ const Net = {
     if (nm.vaultView) { nm.vaultView.set(nm.heist.v, nm.heist.jack); nm.vaultView.update(rdt); }
     if (nm.chaos) { nm.chaos.on = b.tw || null; const tw = nm.twist(); World.setGoal((tw && tw.goalW) || nm.cfg.goalW, (tw && tw.goalH) || nm.cfg.goalH); } // CHAOS: MEGA or TINY GOALS
     if (nm.bomb && b.bm != null) nm.bomb.t = b.bm;
+    if (nm.hot && b.ht != null) nm.hot.t = b.ht;
   },
   /** remember button presses until the next send, so a quick tap is never lost */
   collect(c) {
@@ -14137,6 +14308,7 @@ const Net = {
     this.applySnapshots(rdt);
     for (const p of nm.players) { if (p.flowT > 0) FX.flow(p, p.flowId, rdt); if (p.awakeT > 0) FX.awaken(p, rdt); }
     if (nm.bomb) bombFx(nm, rdt); // BOMB BALL: the fuse
+    if (nm.hot) hotFx(nm, rdt); // HOT BALL: the heat
     FX.update(rdt); Shake.update(rdt);
     const I = this.intro;
     if (I) { I.t += rdt; if (I.t >= I.fly + 0.1 || nm.phase === 'play') this.endIntro(); else Cam.intro(rdt, nm, I.t, I.yaw, I.fly); }
@@ -15590,6 +15762,7 @@ const UI = {
     this.bind();
     Hud.toast = (t, c) => this.toast(t, c);
     Hud.bomb = (x, z) => bombBlast(x, z); // BOMB BALL
+    Hud.burn = (x, z) => hotBurst(x, z); // HOT BALL
     Hud.switched = () => { const m = Game.match; if (m && m.human) { this.buildHud(m); Touch.build(m); } }; // STORY: you took control of a teammate
     Hud.label = (p, t, c, dur) => this.flabel(p, t, c, dur);
     Hud.banner = (big, small, color, quick) => this.banner(big, small, color, quick ? 1.1 : 2.0);
@@ -15734,7 +15907,7 @@ const UI = {
             ${row(key('ARROWS'), 'Turn the camera if the mouse cannot lock')}
             ${row(key('V'), 'Switch player: you take over the teammate with the ball, or the one nearest it (SWITCH on a phone, R3 on a controller). When you pass, you play the teammate who gets it (Pass and switch in the pause menu). In STORY matches you always play the teammate with the ball')}
             ${row(key('H'), 'Switch camera: third person (behind you) or first person (your eyes). The camera button on a phone')}
-            ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums. Pick with 1 to 9. Not while you have the ball')}
+            ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums, think, facepalm, thumbs up. Pick with 1 to 9, 0, - and =. Not while you have the ball')}
             ${row(key('J') + key('N'), 'Someone invited you: J joins their room, N says no thanks')}
             ${row(key('FULLSCREEN') + key('F11'), 'Fill the whole screen: the FULLSCREEN button at the top of the start screen or in the pause menu, or F11. ESC leaves it (P still pauses)')}
             ${row(key('L'), 'Shift lock: your player always faces where you look, so A and D step sideways with the ball in front. The camera sits over your shoulder')}
@@ -15946,7 +16119,7 @@ const UI = {
   },
   tplEmotes() {
     return `<div id="emote-pop" class="panel" hidden><div class="cp-head"><span class="label">EMOTES</span><button class="btn ghost" id="em-close" type="button">CLOSE</button></div>
-      <div class="em-grid">${EMOTES.map((e, i) => `<button class="btn small" type="button" data-em="${i}"><span class="key">${i + 1}</span> ${e.name}</button>`).join('')}</div>
+      <div class="em-grid">${EMOTES.map((e, i) => `<button class="btn small" type="button" data-em="${i}"><span class="key">${EMOTE_KEYS[i]}</span> ${e.name}</button>`).join('')}</div>
       <p class="label em-pad">CONTROLLER: D-PAD TO CHOOSE, A TO PLAY</p></div>`;
   },
   emoteOpen: false, emoteSel: 0,
@@ -15960,12 +16133,12 @@ const UI = {
   pickEmote(i) { Input.emotePick = i; Sfx.click(); this.toggleEmotes(false); },
   /** the controller's choice in the wheel (3 across) */
   markEmote(i) { const n = EMOTES.length; this.emoteSel = ((i % n) + n) % n; document.querySelectorAll('#emote-pop [data-em]').forEach((b, k) => b.classList.toggle('sel', k === this.emoteSel)); },
-  /** in a match: B opens the wheel; while it is open 1 to 9 pick, or the D-pad moves and A picks */
+  /** in a match: B opens the wheel; while it is open 1 to 9, 0, - and = pick, or the D-pad moves and A picks */
   emoteKeys() {
     const E = Input.edges;
     if (E.has('KeyB') || (E.has('PadDown') && !this.emoteOpen && !(Game.match && Game.match.cfg && (Game.match.cfg.items || Game.match.cfg.heist)))) { E.delete('KeyB'); E.delete('PadDown'); this.toggleEmotes(); return; }
     if (!this.emoteOpen) return;
-    for (let i = 0; i < EMOTES.length; i++) if (E.has('Digit' + (i + 1)) || E.has('Numpad' + (i + 1))) { E.delete('Digit' + (i + 1)); E.delete('Numpad' + (i + 1)); this.pickEmote(i); return; }
+    for (let i = 0; i < EMOTES.length; i++) { const ks = EMOTE_CODES[i] || []; if (ks.some((k) => E.has(k))) { ks.forEach((k) => E.delete(k)); this.pickEmote(i); return; } } // 1 to 9, then 0, - and =
     const mv = { PadLeft: -1, PadRight: 1, PadUp: -3, PadDown: 3 };
     for (const k in mv) if (E.has(k)) { E.delete(k); this.markEmote(this.emoteSel + mv[k]); Sfx.hover(); }
     if (E.has('PadA')) { E.delete('PadA'); this.pickEmote(this.emoteSel); return; }

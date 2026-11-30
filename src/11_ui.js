@@ -19,6 +19,7 @@ const UI = {
     this.bind();
     Hud.toast = (t, c) => this.toast(t, c);
     Hud.bomb = (x, z) => bombBlast(x, z); // BOMB BALL
+    Hud.burn = (x, z) => hotBurst(x, z); // HOT BALL
     Hud.switched = () => { const m = Game.match; if (m && m.human) { this.buildHud(m); Touch.build(m); } }; // STORY: you took control of a teammate
     Hud.label = (p, t, c, dur) => this.flabel(p, t, c, dur);
     Hud.banner = (big, small, color, quick) => this.banner(big, small, color, quick ? 1.1 : 2.0);
@@ -163,7 +164,7 @@ const UI = {
             ${row(key('ARROWS'), 'Turn the camera if the mouse cannot lock')}
             ${row(key('V'), 'Switch player: you take over the teammate with the ball, or the one nearest it (SWITCH on a phone, R3 on a controller). When you pass, you play the teammate who gets it (Pass and switch in the pause menu). In STORY matches you always play the teammate with the ball')}
             ${row(key('H'), 'Switch camera: third person (behind you) or first person (your eyes). The camera button on a phone')}
-            ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums. Pick with 1 to 9. Not while you have the ball')}
+            ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums, think, facepalm, thumbs up. Pick with 1 to 9, 0, - and =. Not while you have the ball')}
             ${row(key('J') + key('N'), 'Someone invited you: J joins their room, N says no thanks')}
             ${row(key('FULLSCREEN') + key('F11'), 'Fill the whole screen: the FULLSCREEN button at the top of the start screen or in the pause menu, or F11. ESC leaves it (P still pauses)')}
             ${row(key('L'), 'Shift lock: your player always faces where you look, so A and D step sideways with the ball in front. The camera sits over your shoulder')}
@@ -375,7 +376,7 @@ const UI = {
   },
   tplEmotes() {
     return `<div id="emote-pop" class="panel" hidden><div class="cp-head"><span class="label">EMOTES</span><button class="btn ghost" id="em-close" type="button">CLOSE</button></div>
-      <div class="em-grid">${EMOTES.map((e, i) => `<button class="btn small" type="button" data-em="${i}"><span class="key">${i + 1}</span> ${e.name}</button>`).join('')}</div>
+      <div class="em-grid">${EMOTES.map((e, i) => `<button class="btn small" type="button" data-em="${i}"><span class="key">${EMOTE_KEYS[i]}</span> ${e.name}</button>`).join('')}</div>
       <p class="label em-pad">CONTROLLER: D-PAD TO CHOOSE, A TO PLAY</p></div>`;
   },
   emoteOpen: false, emoteSel: 0,
@@ -389,12 +390,12 @@ const UI = {
   pickEmote(i) { Input.emotePick = i; Sfx.click(); this.toggleEmotes(false); },
   /** the controller's choice in the wheel (3 across) */
   markEmote(i) { const n = EMOTES.length; this.emoteSel = ((i % n) + n) % n; document.querySelectorAll('#emote-pop [data-em]').forEach((b, k) => b.classList.toggle('sel', k === this.emoteSel)); },
-  /** in a match: B opens the wheel; while it is open 1 to 9 pick, or the D-pad moves and A picks */
+  /** in a match: B opens the wheel; while it is open 1 to 9, 0, - and = pick, or the D-pad moves and A picks */
   emoteKeys() {
     const E = Input.edges;
     if (E.has('KeyB') || (E.has('PadDown') && !this.emoteOpen && !(Game.match && Game.match.cfg && (Game.match.cfg.items || Game.match.cfg.heist)))) { E.delete('KeyB'); E.delete('PadDown'); this.toggleEmotes(); return; }
     if (!this.emoteOpen) return;
-    for (let i = 0; i < EMOTES.length; i++) if (E.has('Digit' + (i + 1)) || E.has('Numpad' + (i + 1))) { E.delete('Digit' + (i + 1)); E.delete('Numpad' + (i + 1)); this.pickEmote(i); return; }
+    for (let i = 0; i < EMOTES.length; i++) { const ks = EMOTE_CODES[i] || []; if (ks.some((k) => E.has(k))) { ks.forEach((k) => E.delete(k)); this.pickEmote(i); return; } } // 1 to 9, then 0, - and =
     const mv = { PadLeft: -1, PadRight: 1, PadUp: -3, PadDown: 3 };
     for (const k in mv) if (E.has(k)) { E.delete(k); this.markEmote(this.emoteSel + mv[k]); Sfx.hover(); }
     if (E.has('PadA')) { E.delete('PadA'); this.pickEmote(this.emoteSel); return; }

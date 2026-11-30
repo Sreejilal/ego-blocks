@@ -340,6 +340,8 @@ function makePlayerSkin(o) {
       }
       case 'flames': { const h = 2 + ((x * 7) % 3) + (x % 2); return r > 9 - h; } // flame tips 2 to 4 rows up from the hem
       case 'stars': return (x * 73 + r * 151) % 17 === 0 || (x * 31 + r * 47) % 23 === 0;
+      case 'waves': return (((r + Math.round(Math.sin((x - 16) * 0.8) * 1.2)) % 4) + 4) % 4 === 0; // content pack 2: wavy bands
+      case 'diamonds': return Math.abs(((x - 16) % 6) - 2.5) + Math.abs((r % 6) - 2.5) < 2; // rows of diamonds
       default: return x === 16 || x === 31; // plain: thin side panels
     }
   };
