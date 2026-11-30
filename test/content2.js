@@ -90,6 +90,20 @@ check('each has a move nobody else has, and they come from spins and the market 
   check('bots play a whole HOT BALL match, no error', !err, { err, burns, goals });
 }
 
+// ---- STORY chapter 5: THE WORLD TOUR, and NIMBUS ----
+{
+  const ch = G.STORY[4], ev = ch && ch.events;
+  check('STORY chapter 5, THE WORLD TOUR: 4 events (HOT BALL on the beach, MOON BALL on a mountain, a clean sheet at the castle, the final), NIMBUS joins at the end', ch && ch.name === 'THE WORLD TOUR' && ev.length === 4 && ev.map((e) => e.mode).join() === 'hot,moon,quick,quick' && ev[3].reward.style === 'NIMBUS' && G.STYLES.NIMBUS.story && ev.every((e) => e.intro && e.outro && e.place), ch && ev.map((e) => e.id + ':' + e.mode));
+  const { m, p, s, foes, mates } = setup('NIMBUS');
+  const mate = mates[0], o = foes[0]; o.wall = false;
+  mate.pos.set(0, 0, 26 * s); o.pos.set(0, 0, 18 * s); // a defender right in the line of the pass
+  p.isHuman = true; m.human = p; m.pickPassTarget = () => mate; // (you point the pass at that teammate)
+  const ok = m.useAbility(p, p.abil.findIndex((a) => a.id === 'stormPass'));
+  const burst = mate.fx.burst > 0;
+  for (let i = 0; i < 90 && !m.ball.owner; i++) { mate.mx = mate.mz = 0; m.update(STEP); }
+  check('NIMBUS\'s THUNDER PASS flies through the defender in the way to the teammate, who bursts away', ok === true && m.ball.owner === mate && burst, { ok, owner: m.ball.owner === o ? 'DEFENDER' : m.ball.owner && m.ball.owner.role, burst });
+}
+
 // ---- skins, celebrations, emotes ----
 {
   const NEWS = ['POMPADOUR', 'SPACE_BUNS', 'MULLET', 'CORAL', 'NAVY', 'ROSE_GOLD', 'COBALT_BOOTS', 'COPPER_BOOTS', 'AURORA_BOOTS', 'COPPER_GLOVES', 'CANDY_GLOVES', 'EMBER_BAND', 'FROST_MASK', 'BRONZE_CHAIN', 'HEART_SHADES', 'TIDE_KIT', 'ARGYLE_KIT', 'LAVA_BALL', 'MINT_BALL', 'CARTWHEEL', 'MOONWALK', 'KARATE', 'LASSO'];

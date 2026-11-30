@@ -28,11 +28,16 @@ const MV_PLACES = { // each place: the sky (LOOKS), rain, how full the stadium i
   night: { look: 'night', tier: 4, name: 'THE VOXEL CUP, NIGHT GAME' },
   storm: { look: 'day', rain: true, tier: 4, name: 'THE VOXEL CUP, IN A STORM' },
   final: { look: 'night', tier: 5, name: 'THE VOXEL CUP FINAL' },
+  beach: { look: 'sunset', tier: 2, name: 'THE WORLD TOUR: PALM BEACH' }, // chapter 5 (Nov 30 2026)
+  peak: { look: 'day', tier: 2, name: 'THE WORLD TOUR: FROSTPEAK MOUNTAIN' },
+  castle: { look: 'sunset', tier: 3, name: 'THE WORLD TOUR: KINGSBRIDGE CASTLE' },
+  thunder: { look: 'night', rain: true, tier: 5, name: 'THE WORLD TOUR FINAL: STORMHAVEN' },
 };
 const MV_COACH_KIT = mkKit('#2a2f45', '#3a405c', 'plain', '#2a2f45', '#ffcb3d', '#ffcb3d', '#ffcb3d', '#20243a', '#ffcb3d', '#2a2f45', '#ffcb3d'); // a dark tracksuit with gold trim
 const MV_STREET_KIT = mkKit('#14161f', '#3dffb0', 'plain', '#14161f', '#3dffb0', '#3dffb0', '#3dffb0', '#14161f', '#3dffb0', '#14161f', '#3dffb0'); // ROGUE before joining: a street look
 const MV_EXTRAS = ['SPRINTER', 'ENFORCER', 'PROWLER', 'THUNDER', 'WARDEN', 'SPARK', 'MAESTRO', 'KESTREL'];
-const MV_NUM = { ROGUE: 11, IRONCLAD: 5, SOLARIS: 7 };
+const MV_NUM = { ROGUE: 11, IRONCLAD: 5, SOLARIS: 7, NIMBUS: 8 };
+const MV_STORY_CLUB = { NIMBUS: 'STORMHAVEN' }; // the club a story character plays for before joining you (else Sunspire)
 const MV_MOMENT = new Set(['impact', 'slow', 'panels', 'word', 'lines']); // only right then: a tap to the next line skips them
 // the manga pages (panels): each panel's corners, from 0 to 1 across and down the screen (cols3 turns into rows3 on a phone held upright)
 const MV_PANELS = {
@@ -117,7 +122,7 @@ const Movie = {
     if (/^M\d$/.test(key)) { const st = this.mate(+key[1]), sl = (d.squadLook || {})[st]; return { team: 0, role: 'MID', style: st, side: home, look: sl ? squadLookIds(sl) : undefined, number: (sl && sl.n) || MV_NUM[st] || [7, 4, 8][+key[1] - 1] || 6 }; } // in their MY TEAM outfit
     if (STYLES[key] && STYLES[key].story) {
       if (this.joined(key)) return { team: 0, role: 'ST', style: key, side: home, number: MV_NUM[key] || 9 }; // already on your team
-      const side = key === 'ROGUE' ? Object.assign({}, home, { club: 'STREET', kit: MV_STREET_KIT, crest: ['#3dffb0', '#14161f', 'star'] }) : ev.foe === 'SUNSPIRE' ? away : sideFor('SUNSPIRE');
+      const club = MV_STORY_CLUB[key] || 'SUNSPIRE', side = key === 'ROGUE' ? Object.assign({}, home, { club: 'STREET', kit: MV_STREET_KIT, crest: ['#3dffb0', '#14161f', 'star'] }) : ev.foe === club ? away : sideFor(club);
       return { team: 1, role: 'ST', style: key, side, number: MV_NUM[key] || 9 };
     }
     return null;
@@ -127,7 +132,7 @@ const Movie = {
   joined(id) { const e = STORY_EVENTS.find((x) => x.reward.style === id); return !!e && this.ev.ch > e.ch && Save.data.styles.includes(id); },
   mate(i) {
     const d = Save.data, list = [];
-    for (const id of ['ROGUE', 'IRONCLAD']) if (this.joined(id) && id !== d.style) list.push(id);
+    for (const id of ['ROGUE', 'IRONCLAD', 'SOLARIS']) if (this.joined(id) && id !== d.style) list.push(id); // (SOLARIS joins at the end of chapter 4)
     for (const k of ['WING', 'MID', 'DEF', 'ST']) { const id = d.squad[k]; if (id && STYLES[id] && !STYLES[id].gk && id !== d.style && !list.includes(id)) list.push(id); }
     return list[i - 1] || 'ROOKIE'; // nobody picked: ROOKIE, like in MY TEAM
   },

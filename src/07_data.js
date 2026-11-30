@@ -86,6 +86,8 @@ Object.assign(STYLES, {
     awaken: { move: { name: 'STREET DASH', kind: 'lightspeed', desc: 'A huge dash forward that nobody can tackle.' }, name: 'BACK PITCH', desc: '+14% speed, and abilities recharge faster.', mods: { speed: 1.14, cdRate: 1.3 } } },
   IRONCLAD: { name: 'IRONCLAD', rarity: 'Legendary', story: true, hair: '#8a8f9e', hairShape: 'flattop', aura: '#9fb4ff', blurb: 'The wall of the City League. Nothing gets past, and every clearance lands at a teammate\'s feet.', abilities: ['bodyBlock', 'ironWall', 'lockdown'],
     awaken: { move: { name: 'IRON GATE', kind: 'fortress', desc: 'Every opponent near you slows right down for 3s.' }, name: 'UNBREAKABLE', desc: 'Nobody can tackle you, and tackles reach 40% further.', perk: 'tank', mods: { tackleRange: 1.4 } } },
+  NIMBUS: { name: 'NIMBUS', rarity: 'Mythic', story: true, hair: '#dff3ff', hairShape: 'fluffy', aura: '#8fd8ff', blurb: 'The captain of Stormhaven. Passes so fast they leave thunder behind, and nobody ever cuts them out.', abilities: ['stormPass', 'tempo', 'snapPass'], // STORY chapter 5 (Nov 30 2026)
+    awaken: { move: { name: 'STORM FRONT', kind: 'symphony', desc: 'Your whole team bursts away, and you see every passing lane.' }, name: 'EYE OF THE STORM', desc: '+12% speed, and abilities recharge faster.', mods: { speed: 1.12, cdRate: 1.3 } } },
   SOLARIS: { name: 'SOLARIS', rarity: 'Generational', story: true, hair: '#ffd23d', hairShape: 'spiky', aura: '#ff9d2e', blurb: 'The champion of the Voxel Cup. Shots burn like the sun, and keepers never see them coming.', abilities: ['impactShot', 'solarFlare', 'loaded'],
     awaken: { move: { name: 'SOLAR FLARE', kind: 'worldstop', desc: 'Every opponent within 12 blocks freezes for 1.5s while you burst away.' }, name: 'SUPERNOVA HEART', desc: '+15% speed, +20% shot power, and abilities recharge faster.', mods: { speed: 1.15, shot: 1.2, cdRate: 1.3 } } },
 });
@@ -95,7 +97,7 @@ const ROLES = { ST: { name: 'STRIKER', spots: ['ST', 'FW'] }, WING: { name: 'WIN
 const ROLE_WHERE = { ST: 'STARTS UP FRONT', WING: 'STARTS ON THE WING', MID: 'STARTS IN MIDFIELD', DEF: 'STARTS AT THE BACK', GK: 'STARTS IN GOAL' };
 const STYLE_ROLE = {
   ROOKIE: 'ST', PROWLER: 'ST', MAGNET: 'ST', THUNDER: 'ST', COMET: 'ST', RAILGUN: 'ST', NOVA: 'ST', ACE: 'ST', SOLARIS: 'ST', ROGUE: 'WING', IRONCLAD: 'DEF',
-  AUGER: 'ST', MIRAGE: 'WING', PULSE: 'MID', LATCH: 'DEF',
+  AUGER: 'ST', MIRAGE: 'WING', PULSE: 'MID', LATCH: 'DEF', NIMBUS: 'MID',
   SPRINTER: 'WING', PHANTOM: 'WING', TRICKSTER: 'WING', FEATHER: 'WING', SPARK: 'WING', VORTEX: 'WING', JESTER: 'WING', ZENITH: 'WING',
   ENFORCER: 'MID', MAESTRO: 'MID', BLITZ: 'MID', KESTREL: 'MID', CAPTAIN: 'MID', TEMPEST: 'MID',
   SHAMBLER: 'DEF', WARDEN: 'DEF', ANCHOR: 'DEF', GLACIER: 'DEF', TITAN: 'DEF', SENTINEL: 'DEF', BASTION: 'DEF',
@@ -845,6 +847,20 @@ const ABILITIES = {
     ai(p, m, c) { return (c.hasBall && c.nearOpp < 3.5 && c.oppInFront && c.dGoal > 6) || (c.carrierOpp && c.carrierDist > 2 && c.carrierDist < 6); },
   },
   /* content pack 2 (Nov 30 2026) */
+  stormPass: { // NIMBUS (STORY chapter 5)
+    name: 'THUNDER PASS', cd: 12, icon: 'pass', big: true, anim: 'point',
+    desc: 'A pass faster than lightning that flies through every opponent in the way. The teammate who gets it bursts away for 2s.',
+    use(p, m) {
+      if (m.ball.owner !== p) return NEED_BALL;
+      const mate = p.isHuman ? m.pickPassTarget(p) : AI.bestRunner(m, p);
+      if (!mate) return 'NO TEAMMATE';
+      if (!m.passTo(p, mate, { snap: true })) return NEED_BALL;
+      m.ball.kick.pierce = true; mate.fx.burst = Math.max(mate.fx.burst || 0, 2); // only the teammate it is for can take it (Match.ballContacts)
+      for (let k = 1; k <= 6; k++) FX.sparks(lerp(p.pos.x, mate.pos.x, k / 6), 1, lerp(p.pos.z, mate.pos.z, k / 6), '#8fd8ff', 3, 1.4, 0.12, 0.4);
+      Sfx.zap(); return true;
+    },
+    ai(p, m, c) { return c.hasBall && (c.runnerAhead || c.nearOpp < 3); },
+  },
   drillShot: { // AUGER
     name: 'DRILL SHOT', cd: 12, icon: 'shot', big: true, anim: 'burst',
     desc: 'A spinning shot that bores straight through every defender in its way. Only the keeper can stop it.',
@@ -970,6 +986,7 @@ const AWAKEN_STORY = {
   MIRAGE: ['race', 'I WAS ALWAYS ONE STEP BEHIND THE FASTEST KID', 'NOW YOU CANNOT EVEN TELL WHERE I AM.'],
   PULSE: ['crowd', 'MY TEAM GAVE UP WHEN WE WERE 3 GOALS DOWN', 'NOT TODAY. KEEP RUNNING. ALL OF YOU!'],
   LATCH: ['park', 'THE BEST STRIKER IN TOWN RAN RINGS ROUND ME', 'THIS TIME YOU ARE NOT GETTING AWAY.'],
+  NIMBUS: ['rain', 'LIGHTNING HIT OUR PITCH WHEN I WAS SMALL. I WAS NOT SCARED', 'I WANTED TO BE THAT FAST. NOW I AM.'],
 };
 /** the feint (C): a step-over cut nobody can tackle you through, once every FEINT_CD seconds */
 const FEINT_CD = 5;
@@ -1447,6 +1464,12 @@ const STORY = [
     { id: 'vc3', place: 'storm', intro: [["COACH", "A storm hit the stadium. Everything is faster today."], ["RIVAL", "Ruby Harbour loves bad weather."], ["YOU", "Faster is better. We win by two."]], outro: [["COACH", "We are in the final. THE FINAL!"]], title: 'THE STORM', mode: 'turbo', size: 4, skill: 0.7, foe: 'HARBOUR', goal: { win: true, by: 2 }, reward: { bp: 6 }, text: 'A storm hits the cup and everything moves faster. Win by two and you are in the final.' },
     { id: 'vc4', place: 'final', intro: [["SOLARIS", "So you are the one from the bottom of the league."], ["YOU", "And you are the champion who never lost."], ["SOLARIS", "Never. Not once. Today will not be different."], ["COACH", "This is it, kid. Everything we worked for."]], outro: [["SOLARIS", "I lost. For the first time ever. And it felt... amazing."], ["SOLARIS", "Can I play next to you? I want to feel that every day.", "join"], ["COACH", "From last place to the Voxel Cup. You did it, kid."]], title: 'THE FINAL', mode: 'quick', size: 5, skill: 0.85, foe: 'SUNSPIRE', goal: { win: true }, reward: { style: 'SOLARIS', em: 1000, bp: 10 }, text: 'The Voxel Cup final. The champion SOLARIS has never lost. Win the cup, and SOLARIS joins the best team in the land: yours.' },
   ] },
+  { name: 'THE WORLD TOUR', events: [ // owner, Nov 30 2026: "more content", "a new story chapter": the champions go on tour
+    { id: 'wt1', place: 'beach', intro: [["COACH", "We won the Voxel Cup. Now the whole world wants to play us. First stop: Palm Beach."], ["RIVAL", "Here the ball is red hot. Hold it too long and it burns."], ["YOU", "Then we pass it faster than you can blink."]], outro: [["RIVAL", "Nobody passes like that on our sand..."], ["COACH", "One down. Next stop: the mountains!"]], title: 'RED HOT SAND', mode: 'hot', size: 4, skill: 0.6, foe: 'PALMS', goal: { win: true }, reward: { em: 700 }, text: 'The World Tour starts on the beach, and the ball is red hot. Hold it over two seconds and it burns loose. Pass fast and win.' },
+    { id: 'wt2', place: 'peak', intro: [["COACH", "Frostpeak plays on top of a mountain. The air is so thin the ball floats."], ["RIVAL", "Up here the ball listens to us, not to you."], ["YOU", "Then I will jump higher than your mountain."]], outro: [["RIVAL", "You flew higher than anyone ever has up here."], ["YOU", "Wait until you see what I do down there."]], title: 'THIN AIR', mode: 'moon', size: 4, skill: 0.66, foe: 'FROSTPEAK', goal: { win: true, by: 2 }, reward: { bp: 6 }, text: 'At the top of a mountain the ball floats like on the moon. Jump for it and win by two.' },
+    { id: 'wt3', place: 'castle', intro: [["COACH", "Kingsbridge. Five a side in the old castle ground. They have not let a goal in all year."], ["RIVAL", "Our walls are a thousand years old. You will not break them."], ["YOU", "Then we keep our goal shut too. Nothing gets in."]], outro: [["COACH", "A clean sheet at Kingsbridge! The kings of defending, beaten at their own game."]], title: 'THE CASTLE WALLS', mode: 'quick', size: 5, skill: 0.75, foe: 'KINGSBRIDGE', goal: { win: true, clean: true }, reward: { em: 900, bp: 4 }, text: 'Five a side at the old castle ground. Kingsbridge never let goals in. Win without letting one in yourself.' },
+    { id: 'wt4', place: 'thunder', intro: [["NIMBUS", "I am NIMBUS. My passes move faster than lightning."], ["YOU", "And you have never lost at home."], ["NIMBUS", "Nobody even touches the ball in Stormhaven. Only me."], ["COACH", "The last stop of the tour. Win this, and the whole world knows our name."]], outro: [["NIMBUS", "You touched the ball. Every time. Nobody does that."], ["NIMBUS", "Let me pass to you. I want to see how far we can go.", "join"], ["COACH", "From the back pitch to the top of the world. Now THAT is a story."]], title: 'EYE OF THE STORM', mode: 'quick', size: 5, skill: 0.9, foe: 'STORMHAVEN', goal: { win: true, mine: 1 }, reward: { style: 'NIMBUS', em: 1500, bp: 12 }, text: 'The World Tour final in Stormhaven. Their captain NIMBUS has never lost at home. Win, score a goal yourself, and NIMBUS joins your team.' },
+  ] },
 ];
 /** who talks in the cutscenes: a name, a face (a style's own portrait, or yours) and a colour. RIVAL is the opponent's captain */
 const STORY_CAST = {
@@ -1454,6 +1477,7 @@ const STORY_CAST = {
   ROGUE: { name: 'ROGUE', face: 'ROGUE', hex: '#3dffb0' },
   IRONCLAD: { name: 'IRONCLAD', face: 'IRONCLAD', hex: '#9fb4ff' },
   SOLARIS: { name: 'SOLARIS', face: 'SOLARIS', hex: '#ff9d2e' },
+  NIMBUS: { name: 'NIMBUS', face: 'NIMBUS', hex: '#8fd8ff' },
 };
 const RIVAL_FACE = { MOSSWOOD: 'SHAMBLER', HARBOUR: 'KESTREL', EMBER: 'BLITZ', NIGHTFALL: 'PHANTOM', SUNSPIRE: 'CAPTAIN', ROVERS: 'TITAN', FROSTPEAK: 'SENTINEL', STORMHAVEN: 'THUNDER', TIDEWATER: 'PROWLER', KINGSBRIDGE: 'MAESTRO', PALMS: 'SPARK', COPPERHILL: 'ENFORCER' };
 const STORY_EVENTS = [];

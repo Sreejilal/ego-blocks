@@ -11,8 +11,8 @@ const toPlay = (m) => { for (let i = 0; i < 400 && m.phase !== 'play'; i++) m.up
 
 (async () => {
   // ---- the story-only characters ----
-  const st = ['ROGUE', 'IRONCLAD', 'SOLARIS'];
-  check('three story characters, with a role, an Awakening and a flashback', st.every((k) => G.STYLES[k] && G.STYLES[k].story && G.STYLES[k].awaken && G.STYLES[k].role && G.AWAKEN_STORY[k]), st.map((k) => G.STYLES[k] && G.STYLES[k].role));
+  const st = ['ROGUE', 'IRONCLAD', 'SOLARIS', 'NIMBUS'];
+  check('four story characters, with a role, an Awakening and a flashback', st.every((k) => G.STYLES[k] && G.STYLES[k].story && G.STYLES[k].awaken && G.STYLES[k].role && G.AWAKEN_STORY[k]), st.map((k) => G.STYLES[k] && G.STYLES[k].role));
   let fromBots = 0; for (let i = 0; i < 3000; i++) if (st.includes(G.botStyle(['ST', 'MID', 'DEF', 'LW'][i % 4]))) fromBots++;
   let fromSpins = 0; for (let r = 0; r < 5; r++) fromSpins += G.poolFor('style', r).filter((k) => st.includes(k)).length;
   const d0 = G.Save.defaults(); d0.bp = 999;
@@ -20,7 +20,7 @@ const toPlay = (m) => { for (let i = 0; i < 400 && m.phase !== 'play'; i++) m.up
 
   // ---- the events ----
   const E = G.STORY_EVENTS;
-  check('16 events in 4 chapters (THE TRAINING ARC is chapter 2), each with a mode that exists, a goal and a reward; the characters come at the end of their chapters', E.length === 16 && G.STORY.length === 4 && E.every((e) => G.MODES[e.mode] && e.goal && e.reward && e.text) && G.STORY.map((c) => c.events[c.events.length - 1].reward.style || '').join() === 'ROGUE,,IRONCLAD,SOLARIS', E.map((e) => e.mode));
+  check('20 events in 5 chapters (THE TRAINING ARC is chapter 2, THE WORLD TOUR chapter 5), each with a mode that exists, a goal and a reward; the characters come at the end of their chapters', E.length === 20 && G.STORY.length === 5 && E.every((e) => G.MODES[e.mode] && e.goal && e.reward && e.text) && G.STORY.map((c) => c.events[c.events.length - 1].reward.style || '').join() === 'ROGUE,,IRONCLAD,SOLARIS,NIMBUS', E.map((e) => e.mode));
   const d = G.Save.defaults(); d.story = { done: [] };
   check('you start at event 1; only it is open', G.Story.next(d) === E[0] && G.Story.open(d, E[0]) && !G.Story.open(d, E[1]));
   const fake = (res, score, mine) => ({ result: { res }, score, human: { team: 0 }, myGoals: mine });

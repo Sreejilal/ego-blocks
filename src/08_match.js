@@ -1948,7 +1948,7 @@ class Match {
     let best = null, bd = 1e9;
     const pierce = !!(b.kick && b.kick.pierce && b.vel.lengthSq() > 144); // AUGER's DRILL SHOT: through every outfield player while it is fast
     for (const p of this.players) {
-      if (!this.canPick(p) || p === b.ignore || (pierce && !p.isGK)) continue;
+      if (!this.canPick(p) || p === b.ignore || (pierce && !p.isGK && p !== b.kick.to)) continue; // (NIMBUS's THUNDER PASS: only the one it is for)
       const hd = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z), relY = b.pos.y - p.pos.y;
       const sky = p.fx.skyTrap > 0;
       const reach = sky ? 1.75 : p.isHuman ? 1.0 : 0.92;
@@ -1962,7 +1962,7 @@ class Match {
     }
     if (best) { this.possess(best); return; }
     for (const p of this.players) {
-      if (p === b.ignore || (pierce && !p.isGK)) continue;
+      if (p === b.ignore || (pierce && !p.isGK && p !== b.kick.to)) continue;
       const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, hd = Math.hypot(dx, dz), relY = b.pos.y - p.pos.y;
       const R = P_R + BALL_R;
       const top = p.wall || p.inWall || p.isGK ? P_H : P_H + BALL_R; // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on) // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on)

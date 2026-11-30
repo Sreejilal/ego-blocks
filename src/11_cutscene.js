@@ -14,6 +14,7 @@ const CS_PLACES = { // the comic backdrop of each place (only without a 3D film)
   backpitch: ['#2b3a5e', '#1d5a2e', '#ffb86b'], street: ['#4a2a3a', '#5a3a2a', '#ff8a2a'], stadium: ['#13204a', '#1f6b3a', '#a9c7ff'],
   city: ['#2a1d4a', '#2c3463', '#ff5fb0'], training: ['#123a44', '#1d5a4a', '#7ff5bd'], night: ['#090b22', '#13304a', '#c9d2ff'],
   storm: ['#2a2f3a', '#28402e', '#dfe6ff'], final: ['#3a2a07', '#1f5a2a', '#ffd54a'],
+  beach: ['#3a1f4a', '#c9a35a', '#ffb86b'], peak: ['#1a2f4a', '#dfeaf2', '#bfe9ff'], castle: ['#1d1a33', '#2a4a2e', '#ffd54a'], thunder: ['#1f2330', '#24382a', '#c9d2ff'], // chapter 5
 };
 const CS_CPS = 42; // letters a second
 const Cutscene = {

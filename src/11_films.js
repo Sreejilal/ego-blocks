@@ -354,4 +354,90 @@ const STORY_FILMS = {
       end: { t: 4.2, cam: ['orbit', 'YOU', 5.2, 2.2, 0.32], do: [['COACH', 'emote', 'cheer', 0], ['*', 'fireworks', 6]] },
     },
   },
+  // ---- chapter 5, THE WORLD TOUR (owner, Nov 30 2026: "more content", a new story chapter) ----
+  wt1: {
+    intro: {
+      set: { YOU: [0, 20, 0], COACH: [-3, 16.5, 'YOU'], M1: [3, 17, 'YOU'], RIVAL: [0, 30, 3.14], R1: [-3, 32, 3.14], R2: [3, 32.4, 3.14], ball: 'RIVAL' },
+      open: { t: 4.4, cams: [[0, ['wide', 0, 25, 16, 6, 0.12]], [2.4, ['low', 'RIVAL', 0.8, 4]]], do: [['RIVAL', 'juggle', 4.2], ['R1', 'emote', 'fold', 0], ['R2', 'emote', 'laugh', 0], ['*', 'cheer', 1]] },
+      lines: [
+        { cams: [[0, ['two', 'COACH', 'YOU']], [2.2, ['close', 'COACH']]], do: [['COACH', 'emote', 'talk', 0], ['M1', 'emote', 'cheer', 0]], hold: 3.6 },
+        { cam: ['close', 'RIVAL'], do: [['RIVAL', 'emote', 'laugh', 0], ['*', 'word', 'TOO HOT!', '#ff5a1f']] },
+        { cams: [[0, ['eyes', 'YOU']], [0.9, ['low', 'YOU']]], do: [['YOU', 'glare'], ['YOU', 'emote', 'stance', 0], ['*', 'lines', 'focus', 0.9]] },
+      ],
+      end: { t: 3.6, cam: ['two', 'YOU', 'RIVAL'], do: [['YOU', 'face', 'RIVAL'], ['*', 'at', 0.9, 'panels', 'rows2', [['face', 'YOU'], ['face', 'RIVAL']], 1.6]] },
+    },
+    outro: {
+      set: { YOU: [0, 10, 0], RIVAL: [1, 16, 3.14], COACH: [-4, 7, 'YOU'], M1: [3.2, 7.4, 'YOU'] },
+      open: { t: 3.4, cam: ['orbit', 'YOU', 5, 1.6, 0.4], do: [['YOU', 'emote', 'cartwheel', 0], ['*', 'cheer', 1]] },
+      lines: [
+        { cam: ['close', 'RIVAL'], do: [['RIVAL', 'emote', 'shrug', 0]] },
+        { cams: [[0, ['close', 'COACH']], [1.6, ['group', ['YOU', 'M1', 'COACH']]]], do: [['COACH', 'emote', 'pump', 0], ['M1', 'emote', 'cheer', 0], ['YOU', 'emote', 'thumbs', 0]], hold: 3.4 },
+      ],
+      end: { t: 2.4, cam: ['wide', 0, 10, 12, 5, 0.2], do: [['*', 'fireworks', 4]] },
+    },
+  },
+  wt2: {
+    intro: {
+      set: { YOU: [0, 12, 0], COACH: [-3, 9, 'YOU'], M1: [3, 9.6, 'YOU'], RIVAL: [0, 24, 3.14], R1: [3.4, 26, 3.14], ball: 'RIVAL' },
+      open: { t: 4.6, cams: [[0, ['fly', [26, 20, -6], [7, 3, 8], 'YOU', 3.8]], [3.9, ['low', 'RIVAL']]], do: [['RIVAL', 'juggle', 4.4], ['R1', 'jump']] },
+      lines: [
+        { cam: ['ots', 'COACH', 'YOU'], do: [['COACH', 'emote', 'talk', 0]] },
+        { cams: [[0, ['low', 'RIVAL', 0.6, 4]], [1.8, ['close', 'RIVAL']]], do: [['RIVAL', 'jump'], ['RIVAL', 'emote', 'aim', 1.4]], hold: 3.2 },
+        { cam: ['track', 'YOU', 1, 6], do: [['YOU', 'glare'], ['YOU', 'jump'], ['*', 'lines', 'rush', 1.4], ['*', 'word', 'HIGHER!', '#bfe9ff']] },
+      ],
+      end: { t: 3.4, cam: ['two', 'YOU', 'RIVAL'], do: [['YOU', 'emote', 'stance', 0], ['RIVAL', 'emote', 'fold', 0]] },
+    },
+    outro: {
+      set: { YOU: [0, 6, 0], RIVAL: [0.6, 12, 3.14], COACH: [-3.6, 3.4, 'YOU'], M1: [3.4, 3.6, 'YOU'], ball: 'YOU' },
+      open: { t: 3.6, cams: [[0, ['low', 'YOU', 0.9, 3.4]], [1.8, ['orbit', 'YOU', 5, 1.8, 0.5]]], do: [['YOU', 'juggle', 1.6], ['YOU', 'jump'], ['YOU', 'emote', 'flex', 0], ['*', 'cheer', 1]] },
+      lines: [
+        { cam: ['ots', 'RIVAL', 'YOU'], do: [['RIVAL', 'emote', 'shock', 1.2], ['RIVAL', 'emote', 'laugh', 0]] },
+        { cam: ['close', 'YOU'], do: [['YOU', 'face', 'RIVAL'], ['YOU', 'emote', 'aim', 0]] },
+      ],
+      end: { t: 2.6, cam: ['group', ['YOU', 'M1', 'COACH']], do: [['COACH', 'emote', 'cheer', 0], ['M1', 'emote', 'moonwalk', 0]] },
+    },
+  },
+  wt3: {
+    intro: {
+      set: { YOU: [0, 18, 0], COACH: [-3.2, 15, 'YOU'], M1: [3, 15.6, 'YOU'], M2: [-5.6, 16.4, 0], RIVAL: [0, 28, 3.14], R1: [-3, 29, 3.14], R2: [3, 29.4, 3.14] },
+      open: { t: 4.4, cams: [[0, ['wide', 0, 26, 18, 7, 0.1]], [2.6, ['group', ['RIVAL', 'R1', 'R2']]]], do: [['RIVAL', 'emote', 'fold', 0], ['R1', 'emote', 'fold', 0], ['R2', 'emote', 'stance', 0], ['*', 'cheer', 1]] },
+      lines: [
+        { cams: [[0, ['close', 'COACH']], [2.4, ['group', ['RIVAL', 'R1', 'R2']]]], do: [['COACH', 'emote', 'talk', 0]], hold: 3.8 },
+        { cam: ['low', 'RIVAL', 0.6, 4], do: [['RIVAL', 'glare'], ['RIVAL', 'walk', 0, 24.6], ['*', 'lines', 'focus', 0.9]] },
+        { cam: ['ots', 'RIVAL', 'YOU'], do: [['YOU', 'walk', 0, 21], ['YOU', 'emote', 'stance', 0], ['M1', 'emote', 'stance', 0], ['M2', 'emote', 'stance', 0]] },
+      ],
+      end: { t: 3.6, cam: ['two', 'YOU', 'RIVAL'], do: [['YOU', 'glare'], ['*', 'at', 0.8, 'panels', 'cols3', [['face', 'YOU'], ['face', 'RIVAL'], ['face', 'M1']], 1.8, 'NOTHING GETS IN', '#ffd54a']] },
+    },
+    outro: {
+      set: { YOU: [0, 4, 0], COACH: [0, -0.5, 'YOU'], M1: [2.6, 5, 'YOU'], M2: [-2.6, 5, 'YOU'] },
+      open: { t: 3.4, cam: ['orbit', 'YOU', 5, 1.6, 0.4], do: [['YOU', 'emote', 'karate', 0], ['M1', 'emote', 'cheer', 0], ['M2', 'emote', 'cheer', 0], ['*', 'cheer', 1]] },
+      lines: [
+        { cams: [[0, ['close', 'COACH']], [1.8, ['group', ['YOU', 'M1', 'M2', 'COACH']]]], do: [['COACH', 'emote', 'pump', 0], ['*', 'at', 1.6, 'confetti', 6]], hold: 3.8 },
+      ],
+      end: { t: 2.4, cam: ['wide', 0, 4, 12, 5, 0.2], do: [['YOU', 'emote', 'flex', 0]] },
+    },
+  },
+  wt4: {
+    intro: {
+      set: { NIMBUS: [0, 16, 3.14], R1: [-3, 18, 3.14], R2: [3, 18, 3.14], YOU: [0, 4, 0], COACH: [-3, 2, 'NIMBUS'], M1: [3, 2, 0], M2: [-5.6, 1, 0], ball: 'NIMBUS' },
+      open: { t: 5, cams: [[0, ['wide', 0, 12, 18, 7, 0.12]], [2.6, ['low', 'NIMBUS', 0.7, 4]]], do: [['*', 'at', 0.6, 'lightning', 9, 26], ['NIMBUS', 'juggle', 2.4], ['NIMBUS', 'pass', 'R1'], ['*', 'at', 2.5, 'lightning', -8, 20], ['*', 'cheer', 1]] },
+      lines: [
+        { cams: [[0, ['eyes', 'NIMBUS']], [1.0, ['low', 'NIMBUS', 0.5, 4]]], do: [['*', 'dark', 'NIMBUS'], ['NIMBUS', 'glare'], ['NIMBUS', 'glow'], ['NIMBUS', 'walk', 0, 12], ['*', 'lines', 'focus', 0.9], ['*', 'at', 1.4, 'lightning', 4, 24]] },
+        { cam: ['ots', 'YOU', 'NIMBUS'], do: [['*', 'dark', false], ['YOU', 'walk', 0, 7]] },
+        { cam: ['close', 'NIMBUS'], do: [['NIMBUS', 'emote', 'fold', 0], ['*', 'at', 0.8, 'lightning', -6, 22]] },
+        { cams: [[0, ['two', 'COACH', 'YOU']], [2.2, ['group', ['YOU', 'M1', 'M2', 'COACH']]]], do: [['COACH', 'walk', -1.4, 5.6], ['M1', 'emote', 'stance', 0], ['M2', 'emote', 'stance', 0]], hold: 4 },
+      ],
+      end: { t: 4.4, cams: [[0, ['two', 'YOU', 'NIMBUS']], [1.0, ['eyes', 'YOU']], [1.5, ['low', 'YOU']]], do: [['YOU', 'glow'], ['YOU', 'glare'], ['YOU', 'face', 'NIMBUS'], ['YOU', 'emote', 'stance', 0], ['*', 'at', 1.0, 'lines', 'focus', 0.8], ['*', 'at', 2.0, 'panels', 'rows2', [['face', 'YOU'], ['face', 'NIMBUS']], 1.7]] },
+    },
+    outro: {
+      set: { NIMBUS: [0, 12, 3.14], YOU: [0, 6, 0], COACH: [-4, 3, 'YOU'], M1: [3, 3, 'YOU'], M2: [-2.2, 2.6, 'YOU'] },
+      open: { t: 3, cam: ['close', 'NIMBUS'], do: [['NIMBUS', 'emote', 'think', 0], ['*', 'at', 1.0, 'lightning', 8, 20]] },
+      lines: [
+        { cam: ['ots', 'NIMBUS', 'YOU'], do: [['NIMBUS', 'emote', 'shock', 1.4], ['NIMBUS', 'emote', 'laugh', 0]] },
+        { cam: ['two', 'NIMBUS', 'YOU'], do: [['NIMBUS', 'walk', 0.3, 7.5], ['NIMBUS', 'emote', 'five', 0.8], ['YOU', 'wait', 2.0], ['YOU', 'emote', 'five', 0.8]], hold: 3.6 },
+        { cams: [[0, ['close', 'COACH']], [2.0, ['orbit', 'YOU', 5.2, 2.2, 0.32]]], do: [['COACH', 'emote', 'cheer', 0], ['M1', 'emote', 'cheer', 0], ['M2', 'emote', 'lasso', 0], ['YOU', 'emote', 'fireworks', 0], ['*', 'at', 1.8, 'fireworks', 10], ['*', 'at', 1.8, 'confetti', 8], ['*', 'at', 1.8, 'cheer', 1], ['*', 'at', 1.8, 'slow', 0.4, 1.3]], hold: 4.4 },
+      ],
+      end: { t: 4, cam: ['wide', 0, 7, 14, 6, 0.25], do: [['*', 'fireworks', 6]] },
+    },
+  },
 };
