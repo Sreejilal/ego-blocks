@@ -58,6 +58,7 @@ class NetMatch {
 for (const k of ['dir', 'oppGoalZ', 'ownGoalZ', 'prog', 'buildHill']) NetMatch.prototype[k] = Match.prototype[k];
 
 const APP_SITE = 'https://scorz.onrender.com/'; // invite links from the Android app point here
+const APP_RELEASE = 'https://api.github.com/repos/Sreejilal/ego-blocks/releases/tags/android', APP_APK = 'https://github.com/Sreejilal/ego-blocks/releases/download/android/SCORZ.apk'; // the newest app build (UI.appUpdate)
 const Net = {
   ws: null, id: null, room: null, nm: null, url: '', status: '', snaps: [], rt: 0, sendT: 0, pend: {}, paused: false, joinCode: null, lastBall: null,
   muted: new Set(), reported: new Set(), log: [], logCode: null, chatOpen: false,

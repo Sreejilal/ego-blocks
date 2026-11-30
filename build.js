@@ -123,11 +123,12 @@ if (!process.env.SCORZ_CG_OUT) console.log(CF_TOKEN ? 'visitor counting: Cloudfl
 if (!process.env.SCORZ_CG_OUT) console.log('built docs/index.html', (page.length / 1024).toFixed(0) + ' KB,', modules.length, 'modules,', inlined.length ? 'inlined: ' + inlined.join(' + ') : 'using CDN (run npm install to inline)');
 
 // ---- 5b. the phone app (node build.js --app): the same page for the Android app in app/ (Capacitor). portal 'app' means
-// no fullscreen button or phone tip (the app is always full screen) and no visitor counting
+// no fullscreen button or phone tip (the app is always full screen) and no visitor counting. version: the cloud build's number
+// (SCORZ_VERSION_CODE), so the app can tell when a newer build is on the Releases page (UI.appUpdate)
 if (process.argv.includes('--app')) {
   const out = path.join(ROOT, 'app', 'www');
   fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, 'index.html'), pageFor(gameFor({ portal: 'app', server: SERVER }), ''));
+  fs.writeFileSync(path.join(out, 'index.html'), pageFor(gameFor({ portal: 'app', server: SERVER, version: Number(process.env.SCORZ_VERSION_CODE) || 0 }), ''));
   console.log('built app/www/index.html');
 }
 

@@ -34,6 +34,11 @@ Folders: `www/` (the built page, from `npm run build:app` in the main folder), `
 
 Updates: every push that changes the game makes a new `SCORZ.aab` with a bigger version number. Upload it as a new release.
 
+The test app updates too: when a newer build is on the Releases page, the app's start screen shows **NEW APP UPDATE READY**.
+Tap it, download `SCORZ.apk` and install it over the old app (your progress stays). Since build 48 every `SCORZ.apk` is
+signed with the same test key (`android/app/scorz-test.p12`, public on purpose, not the Google Play upload key). Builds
+before 48 each had a different random key, so going from one of those to 48 or newer means uninstalling the old app once.
+
 ## iPhone
 
 An App Store app needs a Mac and an Apple developer account (99 US dollars a year). Not set up. On iPhones the website

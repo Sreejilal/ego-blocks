@@ -70,10 +70,20 @@ const UI = {
           <div class="label" id="pro-rec" style="grid-column:1/-1">0 W &middot; 0 D &middot; 0 L</div>
         </div>
         <p class="notice" id="lob-notice"></p>
+        <button class="gift" id="lob-update" type="button" hidden>NEW APP UPDATE: TAP TO GET IT</button>
         <button class="gift" id="lob-admin" type="button" hidden>ADMIN PANEL</button>
         <button class="gift" id="lob-gift" type="button" hidden>FREE GIFT: CODE <b>${GIFT_CODE}</b> IN PROFILE</button>
       </div>
     </section>`;
+  },
+  /** the Android app (owner, Nov 30 2026: "my app is not updated"): the game is built into the app, so when a newer build is
+      on the Releases page the start screen shows NEW APP UPDATE, which downloads it */
+  appUpdate() {
+    if (BUILD.portal !== 'app' || !BUILD.version || typeof fetch !== 'function') return; // (only the app page asks; tests use the website page)
+    fetch(APP_RELEASE).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      const n = j && /Build (\d+)/.exec(j.body || ''); if (!n || +n[1] <= BUILD.version) return;
+      const b = $('lob-update'); b.innerHTML = 'NEW APP UPDATE READY: <b>TAP TO GET IT</b>'; b.hidden = false;
+    }).catch(() => {});
   },
   tplSpins() {
     return `<section id="scr-spins" class="screen sub-screen" hidden>
@@ -671,6 +681,8 @@ const UI = {
     $('lob-profile').addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.show('profile'); } });
     click('profile-back', () => this.show('lobby'));
     click('lob-gift', () => { this.show('profile'); $('pf-code').value = GIFT_CODE; $('pf-code').focus(); });
+    click('lob-update', () => { location.href = APP_APK; }); // the phone's browser downloads the new SCORZ.apk
+    this.appUpdate();
     $('pf-code-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const r = redeemCode(Save.data, $('pf-code').value);

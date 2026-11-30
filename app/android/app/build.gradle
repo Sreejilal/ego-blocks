@@ -19,6 +19,16 @@ android {
     }
     // the upload key comes from the build's secrets, never from the repo
     signingConfigs {
+        // the test app (SCORZ.apk) is signed with the SAME test key every build, so a new SCORZ.apk installs over the old one
+        // and keeps your progress (owner, Nov 30 2026: "my app is not updated"; GitHub made a new random key every build).
+        // This test key is public on purpose. It is NOT the Google Play upload key (that one stays in the secrets)
+        debug {
+            storeFile file("scorz-test.p12")
+            storeType "pkcs12"
+            storePassword "scorztest"
+            keyAlias "scorztest"
+            keyPassword "scorztest"
+        }
         release {
             if (System.getenv("SCORZ_KEYSTORE")) {
                 storeFile file(System.getenv("SCORZ_KEYSTORE"))
