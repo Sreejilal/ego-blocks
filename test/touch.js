@@ -146,7 +146,7 @@ const check = (name, ok, info) => { results.push((ok ? 'PASS ' : 'FAIL ') + name
   const abil = await page.evaluate(() => { const h = EGO.Game.match.human; return { id: h.abil[0].id, cd: +h.abil[0].cd.toFixed(1) }; });
   check('ability button fires ability 1', abil.cd > 0, abil);
   await step(60);
-  await page.evaluate(() => { const m = EGO.Game.match, h = m.human; h.setState('free'); h.flow = 100; h.flowT = 0; });
+  await page.evaluate(() => { const m = EGO.Game.match, h = m.human; h.setState('free'); h.flowId = h.flowId || Object.keys(EGO.FLOWS)[0]; h.flow = 100; h.flowT = 0; });
   await step(2, true);
   const fl = await center('#touch [data-act="flow"]');
   await tStart(9, fl.x, fl.y); await step(2); await tEnd(9); await step(2);
