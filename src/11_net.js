@@ -80,7 +80,7 @@ const Net = {
         </div>
         <div class="on-split">
         <div class="panel on-box" id="on-room" hidden>
-          <div class="on-pub" id="on-pub" hidden><b>RANDOM MATCH</b><span class="label" id="on-pub-t">FINDING PLAYERS...</span></div>
+          <div class="on-pub" id="on-pub" hidden><b>RANDOM MATCH</b><span class="label" id="on-pub-t">FINDING PLAYERS...</span><button class="btn small" id="on-pubbots" type="button" hidden>PLAY BOTS WHILE YOU WAIT <span class="sub">WE TELL YOU WHEN SOMEONE JOINS</span></button></div>
           <div class="on-code"><span class="label">ROOM CODE</span><b id="on-room-code">----</b><button class="btn small" id="on-copy" type="button">COPY INVITE LINK</button></div>
           <div class="on-teams"><div class="on-team" id="on-t0"></div><div class="on-team" id="on-t1"></div></div>
           <button class="btn small" id="on-switch" type="button">SWITCH TEAM</button>
@@ -129,6 +129,7 @@ const Net = {
     click('on-copy', () => this.copyInvite());
     click('on-switch', () => { const me = this.room && this.room.players.find((p) => p.id === this.id); if (me) this.send({ t: 'team', team: 1 - me.team }); });
     click('on-go', () => this.send({ t: 'start' }));
+    click('on-pubbots', () => Game.startMatch('quick')); // you stay in the random room: PLAYER FOUND pops up when someone joins
     click('on-leave', () => { this.send({ t: 'leave' }); this.room = null; this.renderRoom(); Portal.room(null); });
     // chat
     const quickClick = (el, close) => $(el).addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; Sfx.click(); this.quick(+b.dataset.q); if (close) this.closeChat(true); });
@@ -225,8 +226,9 @@ const Net = {
     this.showPop({ kind: 'friend', id: m.id }, 'FRIEND REQUEST', m.from + ' WANTS TO BE FRIENDS', 'FRIENDS SEE WHEN YOU ARE ONLINE AND CAN INVITE YOU', 'YES', 'NO THANKS');
   },
   /** a friend you invited is in your room while you are somewhere else */
-  arrived(name) {
+  arrived(name, pub) {
     const bots = Game.state === 'match' || Game.state === 'paused';
+    if (pub) { this.showPop({ kind: 'arrived', pub: true }, 'PLAYER FOUND', name + ' JOINED YOUR RANDOM MATCH', bots ? 'IT STARTS IN A FEW SECONDS. GO NOW? THIS MATCH AGAINST BOTS ENDS (NO REWARDS)' : 'IT STARTS IN A FEW SECONDS', 'GO', 'NOT NOW'); return; }
     this.showPop({ kind: 'arrived' }, 'YOUR ROOM', name + ' IS IN YOUR ROOM', bots ? 'GO NOW? THIS MATCH AGAINST BOTS ENDS (NO REWARDS)' : 'GO TO YOUR ROOM TO PLAY TOGETHER', 'GO', 'LATER');
   },
   showPop(inv, kind, text, sub, yes, no) {
@@ -250,6 +252,7 @@ const Net = {
   declineInvite() {
     const m = this.inv; if (!m) return;
     if (m.kind === 'friend') this.send({ t: 'freq-no', id: m.id });
+    else if (m.kind === 'arrived' && m.pub) { this.send({ t: 'leave' }); this.room = null; this.renderRoom(); Portal.room(null); } // NOT NOW: out of the random queue
     else if (m.kind !== 'arrived') this.send({ t: 'invite-no', id: m.id });
     this.hideInvite();
   },
@@ -332,13 +335,17 @@ const Net = {
       case 'welcome': this.id = m.id; break;
       case 'cgauth': this.cgOk = !!m.ok; break; // the server checked your CrazyGames sign-in: a tick next to your name in rooms
       case 'room': {
-        const before = this.room && this.room.code === m.code ? this.room.players.map((p) => p.id) : null;
+        const was = this.room, before = was && was.code === m.code ? was.players.map((p) => p.id) : null;
         this.room = m; this.renderRoom(); if (this.paused) this.renderPeople(); Portal.room(m);
         if (this.pendingInvite) { this.send({ t: 'invite', id: this.pendingInvite }); this.pendingInvite = null; }
         if (Friends.afterRoom) { const f = Friends.afterRoom; Friends.afterRoom = null; f(); }
         // someone you invited arrived while you were somewhere else (a match against bots, the menus): GO TO ROOM?
         const fresh = before ? m.players.filter((p) => p.id !== this.id && !before.includes(p.id)) : [];
-        if (fresh.length && UI.cur !== 'online' && Game.state !== 'online') this.arrived(fresh[0].name);
+        const found = m.pub && was && was.pub && was.need > 0 && !m.need && m.state !== 'match'; // a random room you waited in alone: someone came
+        const away = UI.cur !== 'online' && Game.state !== 'online';
+        if (found && away) { const o = m.players.find((p) => p.id !== this.id); this.arrived(o ? o.name : 'A PLAYER', true); }
+        else if (found) Sfx.coin();
+        else if (fresh.length && away && !m.pub) this.arrived(fresh[0].name);
         Friends.place();
         break;
       }
@@ -364,7 +371,7 @@ const Net = {
   renderRoom() {
     const R = this.room;
     $('on-start').hidden = !!R; $('on-room').hidden = !R; $('on-chat').hidden = !R || !Portal.chatAllowed();
-    if (!R) return;
+    if (!R) { this.pubSince = 0; return; }
     if (R.code !== this.logCode) { this.logCode = R.code; this.log = []; $('on-chat-note').textContent = ''; this.renderLog(); }
     this.renderChatUI();
     const host = R.host === this.id;
@@ -383,12 +390,17 @@ const Net = {
     // a random match: no host, the server starts it; count down to the kickoff
     $('on-pub').hidden = !R.pub;
     clearInterval(this.pubT); this.pubT = null;
+    const wait = !!(R.pub && R.need > 0 && R.state !== 'match'); // alone in a random room: it waits for a real player (owner, Dec 2026)
+    if (!wait) this.pubSince = 0; else if (!this.pubSince) this.pubSince = performance.now();
+    $('on-pubbots').hidden = !wait;
     if (R.pub) {
       this.pubAt = R.startIn != null ? performance.now() + R.startIn : null;
       const tick = () => {
         const left = this.pubAt == null ? null : Math.max(0, Math.ceil((this.pubAt - performance.now()) / 1000)), n = R.players.length;
         const mode = (NET_MODES.find((x) => x[0] === R.mode) || NET_MODES[0])[1]; // a random room plays a different mode each match
-        $('on-pub-t').textContent = R.state === 'match' ? 'A MATCH IS ON' : 'NEXT: ' + mode + ' · ' + (left ? 'STARTS IN ' + left : 'STARTING...') + ' · ' + n + ' PLAYER' + (n > 1 ? 'S' : '') + (n < 2 ? ' · BOTS FILL THE EMPTY SPOTS, MORE PLAYERS CAN STILL JOIN' : '');
+        const w = Math.floor((performance.now() - this.pubSince) / 1000), clock = Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0');
+        $('on-pub-t').textContent = R.state === 'match' ? 'A MATCH IS ON' : wait ? 'WAITING FOR ANOTHER PLAYER' + '.'.repeat(1 + w % 3) + ' ' + clock + ' · NEXT: ' + mode
+          : 'NEXT: ' + mode + ' · ' + (left ? 'STARTS IN ' + left : 'STARTING...') + ' · ' + n + ' PLAYERS · BOTS FILL THE EMPTY SPOTS';
       };
       tick(); if (R.state !== 'match') this.pubT = setInterval(() => { if (this.room !== R) { clearInterval(this.pubT); this.pubT = null; return; } tick(); }, 250);
     }

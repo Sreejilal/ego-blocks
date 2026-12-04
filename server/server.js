@@ -97,10 +97,12 @@ function newCode() { let c; do { c = ''; for (let i = 0; i < 4; i++) c += CODE_C
 function maxPerTeam(room) { return room.size - 1; } // the keeper's spot is never a player's (a computer keeper, or none with bots off)
 const MAX_SIZE = 5, MAX_PLAYERS = 2 * (MAX_SIZE - 1); // 5v5 with computer keepers: 8 friends
 /* random matches (owner, Nov 2026: "add random multiplayer"): RANDOM MATCH puts you in an open public room with other
-   players (the busiest one that has space), or opens a new one. Nobody is the host: the server starts the match after a
-   short wait (bots fill the empty spots, and anyone who arrives later takes a bot's place mid-match), and starts the next
-   one by itself after the results, so the same group keeps playing */
-const PUB_MAX = 6, PUB_WAIT = Number(process.env.PUB_WAIT_MS) || 15000, PUB_JOIN_WAIT = Math.min(5000, PUB_WAIT), PUB_NEXT = Number(process.env.PUB_NEXT_MS) || 20000;
+   players (the busiest one that has space), or opens a new one. Nobody is the host. Dec 2026 (owner: "keep you waiting
+   until someone joins, not just put you in a random match"): the countdown only runs while PUB_MIN real players are in
+   the room (`pubClock`); alone you wait, and a lone waiter is moved to any other random room with people (`pubMerge`).
+   Bots still fill the empty spots, anyone who arrives later takes a bot's place mid-match, and the next match starts
+   by itself after the results while two or more are still there, so the same group keeps playing */
+const PUB_MAX = Number(process.env.PUB_MAX) || 6, PUB_MIN = 2, PUB_WAIT = Number(process.env.PUB_WAIT_MS) || 10000, PUB_JOIN_WAIT = Math.min(5000, PUB_WAIT), PUB_NEXT = Number(process.env.PUB_NEXT_MS) || 20000;
 // the modes a random room plays, a different one each match (Quick Match comes up most). Never a Duel: a random room is for a crowd
 // an emote for the snapshot: its place in EMOTES, or 100 + its place in CINE_EMOTES (the core grab, the OMEGA SNAP, losing)
 const emoteCode = (id) => { const i = G.EMOTES.findIndex((e) => e.id === id); if (i >= 0) return i; const c = G.CINE_EMOTES.indexOf(id); return c >= 0 ? 100 + c : -1; };
@@ -113,7 +115,7 @@ function findPublic() {
   let best = null, bs = -1;
   for (const r of rooms.values()) {
     if (!r.pub || r.players.length >= PUB_MAX) continue;
-    const s = r.players.length * 2 + (r.match ? 0 : 1); // most players first, then one still waiting to start
+    const s = (!r.match && r.players.length < PUB_MIN ? 100 : 0) + r.players.length * 2 + (r.match ? 0 : 1); // someone waiting alone first (they get a match), then most players, then one still waiting to start
     if (s > bs) { bs = s; best = r; }
   }
   return best;
@@ -121,9 +123,33 @@ function findPublic() {
 function joinRandom(me) {
   leave(me);
   let r = findPublic();
-  if (!r) { r = { code: newCode(), pub: true, host: null, hostClub: me.club, mode: pubMode(null), size: 3, bots: 'fill', players: [], match: null, events: [], log: [], reports: new Set(), silenced: new Set(), startAt: Date.now() + PUB_WAIT }; rooms.set(r.code, r); }
-  else if (!r.match && r.startAt && r.startAt - Date.now() < PUB_JOIN_WAIT) r.startAt = Date.now() + PUB_JOIN_WAIT; // just arrived: a moment to see who you play with
-  join(me, r);
+  if (!r) { r = { code: newCode(), pub: true, host: null, hostClub: me.club, mode: pubMode(null), size: 3, bots: 'fill', players: [], match: null, events: [], log: [], reports: new Set(), silenced: new Set(), startAt: 0, made: Date.now() }; rooms.set(r.code, r); }
+  join(me, r, true);
+}
+/** a random room's countdown: none while fewer than PUB_MIN real players are in it (they wait), PUB_WAIT once the second
+    arrives, and at least PUB_JOIN_WAIT for anyone who just arrived (a moment to see who you play with) */
+function pubClock(r, arrived) {
+  if (!r.pub || r.match) return;
+  const now = Date.now();
+  if (r.players.length < PUB_MIN) r.startAt = 0;
+  else if (!r.startAt) r.startAt = now + PUB_WAIT;
+  else if (arrived && r.startAt - now < PUB_JOIN_WAIT) r.startAt = now + PUB_JOIN_WAIT;
+}
+/** once a second: someone alone in a random room that is not playing goes to another random room with people in it (a
+    match that is on takes them at once), so two people never wait in two rooms. Ties go to the older room */
+function pubMerge() {
+  const lone = [...rooms.values()].filter((r) => r.pub && !r.match && r.players.length === 1);
+  for (const r of lone) {
+    if (rooms.get(r.code) !== r || r.players.length !== 1) continue;
+    let to = null, ts = -1;
+    for (const o of rooms.values()) {
+      if (o === r || !o.pub || !o.players.length || o.players.length >= PUB_MAX) continue;
+      if (!o.match && (o.players.length < r.players.length || (o.players.length === 1 && (o.made || 0) > (r.made || 0)))) continue;
+      const s = o.players.length * 2 + (o.match ? 0 : 1);
+      if (s > ts) { ts = s; to = o; }
+    }
+    if (to) { const me = r.players[0]; leave(me); join(me, to, true); }
+  }
 }
 /** the smallest team size that holds everyone in the room, plus one more if `extra` */
 const sizeFor = (room, extra = 0) => Math.max(3, Math.min(MAX_SIZE, Math.ceil((room.players.length + extra) / 2) + 1));
@@ -138,6 +164,7 @@ function makeRoom(room) {
 const BOTS_OK = ['fill', 'keepers', 'none']; // fill: bots in the empty spots; keepers: only computer keepers; none: only the friends
 function summary(room) {
   return { t: 'room', code: room.code, host: room.host, mode: room.mode, size: room.size, bots: room.bots, state: room.match ? 'match' : 'room', pub: !!room.pub, startIn: room.pub && !room.match && room.startAt ? Math.max(0, room.startAt - Date.now()) : null,
+    need: room.pub && !room.match ? Math.max(0, PUB_MIN - room.players.length) : 0, // a random room still waiting for this many real players
     players: room.players.map((p) => ({ id: p.id, name: p.name, team: p.team, rp: p.rp || 0, v: p.cg ? 1 : 0 })) }; // v: a checked CrazyGames account
 }
 /** a name a signed-in, checked CrazyGames player online is using (nobody else may take it) */
@@ -348,7 +375,7 @@ function endMatch(room) {
   broadcast(room, { t: 'end', score: m.score, players: m.players.map((p) => ({ id: p.netId || null, team: p.team, stats: p.stats, feats: p.feats || null, idle: !!p.wasIdle })) });
   m.dispose();
   room.match = null;
-  if (room.pub) { room.startAt = Date.now() + PUB_NEXT; room.mode = pubMode(room.mode); } // a random room plays on by itself, in another mode
+  if (room.pub) { room.startAt = room.players.length >= PUB_MIN ? Date.now() + PUB_NEXT : 0; room.mode = pubMode(room.mode); } // a random room plays on by itself, in another mode (alone: wait for someone)
   sync(room);
 }
 function tick(room) {
@@ -496,7 +523,7 @@ wss.on('connection', (ws) => {
   });
   ws.on('close', () => { clients.delete(me); leave(me); if (me.account && online.get(me.account) === me) online.delete(me.account); });
 });
-function join(me, room) {
+function join(me, room, arrived) {
   const full = (t) => room.players.filter((p) => p.team === t).length >= maxPerTeam(room);
   if (full(0) && full(1)) makeRoom(room);
   if (full(0) && full(1)) { send(me.ws, { t: 'error', text: 'THAT ROOM IS FULL (8 PLAYERS)' }); return; }
@@ -504,6 +531,7 @@ function join(me, room) {
   if (full(me.team)) me.team = 1 - me.team;
   room.players.push(me);
   if (room.match) joinLive(me, room);
+  pubClock(room, arrived);
   sync(room);
 }
 function leave(me) {
@@ -513,13 +541,16 @@ function leave(me) {
   if (room.match) { const p = room.match.players.find((h) => h.netId === me.id); if (p) { p.isHuman = false; p.netId = null; p.ctl = null; p.botFor = false; room.match.humans = room.match.humans.filter((h) => h !== p); } } // a bot takes over
   if (!room.players.length) { if (room.match) room.match.dispose(); rooms.delete(room.code); return; }
   if (room.host === me.id) { room.host = room.players[0].id; room.hostClub = room.players[0].club; }
+  pubClock(room); // down to one: the countdown stops and they wait again
   sync(room);
 }
 
+let pubSec = 0;
 setInterval(() => {
   const now = Date.now();
+  if (now - pubSec >= 1000) { pubSec = now; pubMerge(); }
   for (const r of rooms.values()) {
-    if (r.pub && !r.match && r.startAt && now >= r.startAt && r.players.length) { r.startAt = 0; startMatch(r); }
+    if (r.pub && !r.match && r.startAt && now >= r.startAt && r.players.length >= PUB_MIN) { r.startAt = 0; startMatch(r); }
     tick(r);
   }
 }, 1000 / 60);
