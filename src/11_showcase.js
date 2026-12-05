@@ -57,6 +57,15 @@ const POSES = {
   SOLARIS: (t) => ({ aR: -3.0, aRz: 0.15, aL: -0.7, aLz: 1.1, bx: -0.22, hx: -0.5, lR: 0.35, lL: -0.15, by: 0.74 + Math.sin(t * 1.4) * 0.02, ball: [0.36, -0.2] }), // leaning back, a fist to the sky: the champion
   ACE: (t) => ({ aR: -1.5, aRz: 0.25, aL: 0.3, aLz: 0.6, bz: 0.06, hx: 0.02 + Math.sin(t * 0.9) * 0.03, hy: 0.15, lR: -0.25, ball: [0.3, -0.12] }), // a hand on the hip, pointing right at you
   LYNX: (t) => ({ by: 0.5, bx: 0.55, aL: -1.0, aLz: 0.25, aR: -0.85, aRz: -0.25, lL: -0.55, lR: 0.6, hx: -0.55, bz: Math.sin(t * 2.5) * 0.05, hy: Math.sin(t * 1.3) * 0.2, ball: [0.78, 0.2] }), // crouched to pounce
+  AUGER: (t) => ({ aR: -1.6, aRz: -0.1 + Math.sin(t * 6) * 0.05, aL: 0.3, aLz: 0.5, lR: 0.5, bx: -0.08, hx: 0.1, hy: 0.15, ball: [0.55, -0.05] }), // content pack 2 and 3 poses: pointing a finger straight through the wall
+  MIRAGE: (t) => ({ bz: Math.sin(t * 2.5) * 0.09, aL: -0.4, aLz: 0.9 + Math.sin(t * 2.5) * 0.15, aR: -0.4, aRz: -0.9 + Math.sin(t * 2.5) * 0.15, hy: Math.sin(t * 1.3) * 0.3, lR: -0.25, ball: [0.45, 0.25] }), // swaying like heat haze
+  PULSE: (t) => ({ aR: -1.25, aRz: 0.95, aL: 0.2, aLz: 0.4, hx: 0.05, by: 0.72 + Math.max(0, Math.sin(t * 7.5)) * 0.02, ball: [0.35, -0.2] }), // a hand on the heart, beating
+  LATCH: () => ({ by: 0.62, bx: 0.3, aL: -0.7, aLz: 0.75, aR: -0.7, aRz: -0.75, lL: -0.3, lR: 0.3, lLz: 0.18, lRz: -0.18, hx: -0.3, ball: [0.7, 0.05] }), // low and wide, ready to grab
+  NIMBUS: (t) => ({ aR: -2.9, aRz: -0.2, aL: -0.4, aLz: 0.8, hx: -0.45, bz: Math.sin(t * 1.4) * 0.03, ball: [0.3, -0.3] }), // calling the storm down
+  CASCADE: (t) => ({ aR: -2.6, aRz: 0.2, aL: 0.1, aLz: 0.35, hx: -0.55, hy: 0.1, ball: [0.5, -0.25, 2.6 + Math.sin(t * 2) * 0.15] }), // eyes on a ball high above
+  FLICKER: (t) => ({ by: 0.66, bx: 0.2, bz: (Math.floor(t * 3) % 2 ? 0.08 : -0.08), aL: 0.6, aLz: 0.2, aR: -0.8, aRz: -0.2, lL: -0.35, lR: 0.4, hx: -0.2, ball: [0.6, 0.1] }), // jumping side to side, never still
+  RELAY: (t) => ({ aR: -1.55, aRz: -0.9, aL: -1.55, aLz: 0.9, hy: Math.sin(t * 1.5) * 0.4, hx: 0.05, ball: [0.35, 0] }), // both arms out to the sides: you go there, I go here
+  CHRONO: (t) => ({ aL: -1.2, aLz: -0.7, aR: -1.0 + Math.sin(t * 2) * 0.05, aRz: 0.45, hx: 0.2, hy: -0.15, lLz: 0.1, ball: [0.4, -0.3] }), // checking the watch on the wrist
 };
 /** a style's pose at time t, every joint filled in */
 function poseFor(styleId, t) { return Object.assign({}, POSE_REST, (POSES[styleId] || POSES.ROOKIE)(t)); }

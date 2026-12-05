@@ -63,7 +63,8 @@ const check = (name, ok, info) => results.push((ok ? 'PASS ' : 'FAIL ') + name +
   // bots: most of them play a character made for their spot
   const bots = await page.evaluate(() => {
     const G = EGO.Game; let fit = 0, n = 0;
-    for (let i = 0; i < 12; i++) { G.toLobby(); G.startMatch('quick'); for (const p of G.match.players) if (!p.isHuman && !p.isGK) { n++; if (EGO.roleFits(p.styleId, p.role)) fit++; } }
+    for (let i = 0; i < 12; i++) { G.toLobby(); G.startMatch('quick'); for (const p of G.match.teams[1]) if (!p.isHuman && !p.isGK) { n++; // the other team (yours plays your MY TEAM, with ROOKIE in empty spots)
+      if (EGO.roleFits(p.styleId, p.role)) fit++; } }
     const wide = []; for (let i = 0; i < 30; i++) { G.toLobby(); G.startMatch('quick'); wide.push(G.match.teams[1].map((p) => p.role).join(',')); }
     G.toLobby();
     return { fit, n, share: +(fit / n).toFixed(2), wide: wide.filter((w) => w === 'GK,DEF,LW,ST').length, classic: wide.filter((w) => w === 'GK,DEF,MID,ST').length };

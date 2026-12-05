@@ -525,7 +525,7 @@ const AI = {
         const screened = m.fk && b.kick && Math.hypot(b.pos.x - b.kick.fx, b.pos.z - b.kick.fz) < 7.6;
         if (Math.abs(px) < F.GW + 1.0 && py < F.GH + 0.9 && !screened) {
           // hard to read: volleys and bicycle kicks come off the foot at odd angles, a knuckleball wobbles, a long bomb dips late, a first-time finish gives no time to get set, an impact shot is a beam
-          const sp = b.kick && b.kick.special, tricky = sp === 'volley' || sp === 'overhead' || sp === 'knuckle' || sp === 'bomb' || sp === 'onetouch' || sp === 'impact';
+          const sp = b.kick && b.kick.special, tricky = sp === 'volley' || sp === 'overhead' || sp === 'knuckle' || sp === 'bomb' || sp === 'onetouch' || sp === 'impact' || sp === 'skyfall';
           const topBins = py > F.GH - 1.1 && Math.abs(px) > F.GW - 1.9; // owner: "top bins never go in, nerf the goalie": the top corners are hard to read
           if (a.react == null) a.react = lerp(0.55, 0.16, Math.min(1, sk)) * rand(0.8, 1.2) * (m.fk && sp === 'knuckle' ? 1.8 : m.fk && b.kick.curved ? 1.5 : tricky ? 1.4 : b.kick && Math.abs(b.kick.curl || 0) > 0.5 ? 1.2 : 1) * (topBins ? 1.45 : 1); // free kicks: a knuckleball is the hardest, a curler round the wall is hard too
           a.react -= dt;

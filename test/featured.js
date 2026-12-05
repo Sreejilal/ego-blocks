@@ -7,11 +7,11 @@ const check = (name, ok, info) => results.push((ok ? 'PASS ' : 'FAIL ') + name +
   const { browser, page, logs } = await open({ wait: 1500 });
   const sched = await page.evaluate(() => {
     const H = 3600 * 1000, base = Date.UTC(2026, 9, 28, 0, 0, 0);
-    const modes = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => EGO.featuredAt(base + i * 3 * H + 60000).mode);
+    const modes = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => EGO.featuredAt(base + i * 3 * H + 60000).mode);
     const a = EGO.featuredAt(base + 30 * 60000), b = EGO.featuredAt(base + 31 * 60000);
     return { modes, leftA: Math.round(a.left / 60000), drop: Math.round((a.left - b.left) / 1000), same: a.mode === b.mode };
   });
-  check('featured mode rotates every 3 hours through all seven (HOT BALL too)', new Set(sched.modes.slice(0, 7)).size === 7 && sched.modes[7] === sched.modes[0] && ['hot', 'heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'].every((m) => sched.modes.includes(m)), sched.modes);
+  check('featured mode rotates every 3 hours through all eight (POWER BALL and HOT BALL too)', new Set(sched.modes.slice(0, 8)).size === 8 && sched.modes[8] === sched.modes[0] && ['power', 'hot', 'heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'].every((m) => sched.modes.includes(m)), sched.modes);
   check('the countdown runs down to the next one', sched.leftA === 150 && sched.drop === 60 && sched.same, sched);
 
   await page.click('#go-modes');

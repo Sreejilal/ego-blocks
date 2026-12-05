@@ -525,6 +525,13 @@ class Player {
           const ph = t % 1, side = ph < 0.5, u = Math.sin(Math.PI * (side ? ph : ph - 0.5) / 0.5); bx = -0.1; hx = -0.05;
           if (side) { lR = -1.7 * u; aR = -1.5; aRz = -0.2; aL = 0.4; aLz = 0.4; } else { lL = -1.7 * u; aL = -1.5; aLz = 0.2; aR = 0.4; aRz = -0.4; }
         } else if (c === 'lasso') { aR = -2.9 + 0.25 * Math.sin(t * 10); aRz = 0.35 * Math.cos(t * 10); aL = 0.3; aLz = 0.75; bz = Math.sin(t * 5) * 0.05; lL = Math.max(0, Math.sin(t * 5)) * -0.3; hx = -0.2;
+        } else if (c === 'surf') { const w = Math.sin(t * 2.2); bz = 0.18 + w * 0.12; by = 0.62 + Math.abs(w) * 0.03; aLz = 1.35 + w * 0.15; aRz = -1.35 + w * 0.15; aL = -0.2; aR = 0.2; lL = -0.45; lR = 0.45; hy = -0.5; hx = 0.05; // content pack 3 (Dec 2026): SURF, ROCKET, SPRINKLER
+        } else if (c === 'rocket') {
+          const ph = t % 1.6, f = clamp((ph - 0.45) / 0.8, 0, 1);
+          if (ph < 0.45) { const k = ph / 0.45; by = 0.72 - 0.35 * k; bx = 0.25 * k; aL = aR = 0.7 * k; lL = lR = 0.9 * k; hx = 0.15 * k; } // crouch
+          else { by = 0.72 + Math.sin(Math.PI * f) * 1.1; aL = aR = -3.0; aLz = 0.2; aRz = -0.2; hx = -0.35; lL = lR = 0.15; } // blast off, arms up
+          const k = Math.floor(t / 1.6); if (ph >= 0.45 && this._rk !== k) { this._rk = k; FX.sparks(this.pos.x, this.pos.y + 0.2, this.pos.z, '#ff9a3c', 20, 4, 0.2, 0.6); FX.ring(this.pos.x, 0.15, this.pos.z, '#ffd23d', 1.4, 16); }
+        } else if (c === 'sprinkler') { const st = Math.floor(t * 6) % 8, sw = st < 6 ? -0.6 + st * 0.24 : 0.6 - (st - 6) * 0.6; aL = -2.6; aLz = -0.9; aR = -1.55; aRz = sw; hy = sw * 0.5; bz = sw * 0.06; lL = Math.max(0, Math.sin(t * 12)) * -0.25; // a hand behind the head, the other arm sweeping round in steps
         } else if (c === 'think') { aR = -2.0; aRz = 0.9; aL = -0.9; aLz = -0.6; hx = 0.12; hy = Math.sin(t * 1.5) * 0.15; bz = Math.sin(t * 1.1) * 0.03; // a hand on the chin
         } else if (c === 'facepalm') { const k = Math.min(1, t / 0.25); aR = -2.4 * k; aRz = 0.75 * k; aL = 0.15; aLz = 0.25; hx = 0.35 * k; bx = 0.1 * k; hy = Math.sin(t * 3) * 0.12 * k; // a hand over the face, head shaking
         } else if (c === 'thumbs') { aR = -1.5 + Math.sin(t * 6) * 0.1; aRz = -0.15; aL = 0.2; aLz = 0.3; hx = -0.05; by = 0.72 + Math.abs(Math.sin(t * 6)) * 0.02; // thumbs up

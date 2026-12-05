@@ -909,8 +909,9 @@ const UI = {
     else {
       const tw = m.twist ? m.twist() : null; // CHAOS: the twist on now; BOMB BALL: the fuse
       this.setText('clock', fmtTime(m.clock));
-      this.setText('clock-sub', m.heist && m.heist.jack === 1 ? 'JACKPOT OUT' : m.bomb ? 'BOMB ' + Math.max(0, Math.ceil(m.bomb.t)) : tw ? tw.name : '');
-      $('clock-sub').classList.toggle('hot', !!(m.bomb && m.bomb.t < 5 && m.phase === 'play'));
+      const pw = m.power; // POWER BALL: the countdown to the gold ball, then how long it stays gold
+      this.setText('clock-sub', m.heist && m.heist.jack === 1 ? 'JACKPOT OUT' : m.bomb ? 'BOMB ' + Math.max(0, Math.ceil(m.bomb.t)) : pw ? (pw.on ? 'GOLD BALL x2 · ' : 'GOLD BALL IN ') + Math.max(0, Math.ceil(pw.t)) : tw ? tw.name : '');
+      $('clock-sub').classList.toggle('hot', !!(((m.bomb && m.bomb.t < 5) || (pw && pw.on)) && m.phase === 'play'));
     }
     if (m.heist) { // OMEGA CORES: each team's cores in their rarity colours, best first
       const H = m.heist, key = H.v[0].join() + '|' + H.v[1].join();

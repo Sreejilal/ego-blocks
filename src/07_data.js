@@ -79,6 +79,18 @@ Object.assign(STYLES, {
   LATCH: { name: 'LATCH', rarity: 'Epic', hair: '#20242c', hairShape: 'wolf', aura: '#9cff57', blurb: 'A defender who never lets go. Chains the attacker down, then pokes the ball away.', abilities: ['tether', 'poke', 'clearance'],
     awaken: { move: { name: 'LOCKJAW', kind: 'steal', desc: 'Lunge at a carrier up to 10 blocks away and take the ball.' }, name: 'GRIP', desc: 'Tackles reach 35% further, and nobody can tackle you.', perk: 'tank', mods: { tackleRange: 1.35 } } },
 });
+/* content pack 3 (owner, Dec 2026: "add more content"): four more characters, one for each outfield spot, each with a move
+   nobody else has (SKYFALL, BLINK, SWAP, REWIND) */
+Object.assign(STYLES, {
+  CASCADE: { name: 'CASCADE', rarity: 'Epic', hair: '#5ec8ff', hairShape: 'swept', aura: '#5ec8ff', blurb: 'A striker whose shots fall out of the sky. Up over everyone, then straight down into the net.', abilities: ['skyfall', 'skyTrap', 'burst'],
+    awaken: { move: { name: 'WATERFALL', kind: 'skycannon', desc: 'Pop the ball up and volley it at full power.' }, name: 'HIGH TIDE', desc: '+18% shot power and 8% faster.', mods: { shot: 1.18, speed: 1.08 } } },
+  FLICKER: { name: 'FLICKER', rarity: 'Legendary', hair: '#ecebff', hairShape: 'spiky', aura: '#c38bff', blurb: 'A winger who is never where you think. Blinks past defenders and is gone.', abilities: ['blink', 'cutInside', 'zigzag'],
+    awaken: { move: { name: 'AFTERGLOW', kind: 'lightspeed', desc: 'A huge dash forward that nobody can tackle.' }, name: 'STROBE', desc: '+15% speed, and your feint recharges three times as fast.', perk: 'dodge', mods: { speed: 1.15 } } },
+  RELAY: { name: 'RELAY', rarity: 'Rare', hair: '#1f5c3a', hairShape: 'short', aura: '#3ddc84', blurb: 'A midfielder who is everywhere at once. Swaps places with a teammate in a flash.', abilities: ['swap', 'snapPass', 'burst'],
+    awaken: { move: { name: 'FULL CIRCUIT', kind: 'symphony', desc: 'Your whole team bursts away, and you see every passing lane.' }, name: 'CONNECTED', desc: 'Abilities recharge faster, and 10% faster.', mods: { cdRate: 1.3, speed: 1.1 } } },
+  CHRONO: { name: 'CHRONO', rarity: 'Mythic', hair: '#d9c27a', hairShape: 'long', aura: '#ffd166', blurb: 'A defender who can turn back time. Beaten for pace? Two seconds later, back in the way.', abilities: ['rewind', 'poke', 'clearance'],
+    awaken: { move: { name: 'TIME LOCK', kind: 'worldstop', desc: 'Every opponent near you freezes for 1.5s, and you burst away.' }, name: 'PARADOX', desc: 'Tackles reach 30% further, and nobody can tackle you.', perk: 'tank', mods: { tackleRange: 1.3 } } },
+});
 /* STORY characters (owner, Nov 25 2026: "one time only characters"): you only get them by finishing a STORY chapter. Never in
    spins, never on bots, never for blueprints (story: true) */
 Object.assign(STYLES, {
@@ -98,6 +110,7 @@ const ROLE_WHERE = { ST: 'STARTS UP FRONT', WING: 'STARTS ON THE WING', MID: 'ST
 const STYLE_ROLE = {
   ROOKIE: 'ST', PROWLER: 'ST', MAGNET: 'ST', THUNDER: 'ST', COMET: 'ST', RAILGUN: 'ST', NOVA: 'ST', ACE: 'ST', SOLARIS: 'ST', ROGUE: 'WING', IRONCLAD: 'DEF',
   AUGER: 'ST', MIRAGE: 'WING', PULSE: 'MID', LATCH: 'DEF', NIMBUS: 'MID',
+  CASCADE: 'ST', FLICKER: 'WING', RELAY: 'MID', CHRONO: 'DEF',
   SPRINTER: 'WING', PHANTOM: 'WING', TRICKSTER: 'WING', FEATHER: 'WING', SPARK: 'WING', VORTEX: 'WING', JESTER: 'WING', ZENITH: 'WING',
   ENFORCER: 'MID', MAESTRO: 'MID', BLITZ: 'MID', KESTREL: 'MID', CAPTAIN: 'MID', TEMPEST: 'MID',
   SHAMBLER: 'DEF', WARDEN: 'DEF', ANCHOR: 'DEF', GLACIER: 'DEF', TITAN: 'DEF', SENTINEL: 'DEF', BASTION: 'DEF',
@@ -922,6 +935,35 @@ const ABILITIES = {
     },
     ai(p, m, c) { return c.carrierOpp && c.carrierDist > 3 && c.carrierDist < 9; },
   },
+  /* content pack 3 (Dec 2026) */
+  skyfall: { // CASCADE
+    name: 'SKYFALL', cd: 11, icon: 'shot', big: true, anim: 'burst',
+    desc: 'A shot that climbs high over everyone, then drops almost straight down onto the goal. Keepers read it late.',
+    use(p, m) { if (!nearBall(p, m)) return NEED_BALL; if (Math.abs(m.oppGoalZ(p.team) - p.pos.z) < 7) return 'TOO CLOSE'; m.skyfall(p, aimFor(p, m)); return true; },
+    ai(p, m, c) { return c.hasBall && c.dGoal > 12 && c.dGoal < 32 && c.angleOK && (c.oppInFront || chance(0.3)); },
+  },
+  blink: { // FLICKER
+    name: 'BLINK', cd: 10, icon: 'dash', big: true, anim: 'swipe',
+    desc: 'With the ball: vanish and appear 5 blocks ahead with it. Nobody can tackle you for half a second.',
+    use(p, m) { if (m.ball.owner !== p) return NEED_BALL; return m.blink(p, BLINK_DIST); },
+    ai(p, m, c) { return c.hasBall && c.nearOpp < 3.5 && c.oppInFront && c.dGoal > 8; },
+  },
+  swap: { // RELAY
+    name: 'SWAP', cd: 14, icon: 'flip', anim: 'point',
+    desc: 'Trade places with a teammate in a flash (the one you point at). If you have the ball, it comes with you.',
+    use(p, m) { const t = m.swapTarget(p); if (!t) return 'NOBODY TO SWAP WITH'; m.swapPlaces(p, t); return true; },
+    ai(p, m, c) { return c.hasBall && c.nearOpp < 4 && !!m.swapTarget(p); },
+  },
+  rewind: { // CHRONO
+    name: 'REWIND', cd: 13, icon: 'hourglass', big: true, anim: 'flex',
+    desc: 'Jump back to where you were 2 seconds ago, then 1.5s of burst speed. Beaten for pace? Not any more.',
+    use(p, m) { return m.rewind(p); },
+    ai(p, m, c) { // beaten: the carrier is past me, and two seconds ago I was nearer my own goal
+      const o = m.ball.owner, h = p.rw; if (!o || o.team === p.team || o.isGK || !h || h.length < 15) return false;
+      const gz = m.oppGoalZ(1 - p.team), mine = Math.abs(p.pos.z - gz), s = h[Math.max(0, h.length - 20)];
+      return Math.abs(o.pos.z - gz) + 3 < mine && Math.abs(s.z - gz) + 3 < mine;
+    },
+  },
 };
 
 const FLOWS = {
@@ -939,6 +981,10 @@ Object.assign(FLOWS, { // the content pack: three more Flows
   STAMPEDE: { name: 'STAMPEDE', rarity: 'Rare', color: '#d69a5a', fx: 'wind', desc: '+10% speed, and sprinting costs 20% less. Dust swirls around you.', mods: { speed: 1.1, stamDrain: 0.8 } },
   ECLIPSE: { name: 'ECLIPSE', rarity: 'Epic', color: '#a66bff', fx: 'aura', desc: '+15% shot power, and cooldowns 10% shorter. A dark purple glow.', mods: { shot: 1.15, cdRate: 1 / 0.9 } },
   PHOENIX: { name: 'PHOENIX', rarity: 'Mythic', color: '#ff4d2e', fx: 'flame', desc: 'Your stamina refills at once, then +15% speed and +15% shot power. Red fire on your head.', start: { stamina: true }, mods: { speed: 1.15, shot: 1.15 } },
+});
+Object.assign(FLOWS, { // content pack 3 (Dec 2026): two more Flows
+  RIPTIDE: { name: 'RIPTIDE', rarity: 'Rare', color: '#3fa9ff', fx: 'wind', desc: '+8% speed and +8% shot power. A blue wind swirls around you.', mods: { speed: 1.08, shot: 1.08 } },
+  HALO: { name: 'HALO', rarity: 'Legendary', color: '#fff1a8', fx: 'aura', desc: 'Cooldowns 20% shorter, and sprinting costs 15% less. A soft gold glow.', mods: { cdRate: 1 / 0.8, stamDrain: 0.85 } },
 });
 const FLOW_IDS = Object.keys(FLOWS);
 /** Awakening: a style's own transformation. It comes by itself at random moments; big plays make it come much sooner.
@@ -986,6 +1032,10 @@ const AWAKEN_STORY = {
   MIRAGE: ['race', 'I WAS ALWAYS ONE STEP BEHIND THE FASTEST KID', 'NOW YOU CANNOT EVEN TELL WHERE I AM.'],
   PULSE: ['crowd', 'MY TEAM GAVE UP WHEN WE WERE 3 GOALS DOWN', 'NOT TODAY. KEEP RUNNING. ALL OF YOU!'],
   LATCH: ['park', 'THE BEST STRIKER IN TOWN RAN RINGS ROUND ME', 'THIS TIME YOU ARE NOT GETTING AWAY.'],
+  CASCADE: ['rain', 'THE KEEPER CAUGHT EVERY SHOT I HIT AT HIM', 'THEN CATCH ONE THAT FALLS FROM THE SKY!'],
+  FLICKER: ['night', 'THEY SAID I WAS TOO SLOW TO PLAY ON THE WING', 'YOU CANNOT STOP WHAT YOU CANNOT SEE.'],
+  RELAY: ['park', 'I ALWAYS PASSED AND NEVER GOT THE BALL BACK', 'NOW I AM WHEREVER THE BALL NEEDS ME.'],
+  CHRONO: ['race', 'ONE SECOND TOO LATE. EVERY SINGLE TIME', 'NOT TODAY. I AM TAKING THAT SECOND BACK.'],
   NIMBUS: ['rain', 'LIGHTNING HIT OUR PITCH WHEN I WAS SMALL. I WAS NOT SCARED', 'I WANTED TO BE THAT FAST. NOW I AM.'],
 };
 /** the feint (C): a step-over cut nobody can tackle you through, once every FEINT_CD seconds */
@@ -1225,6 +1275,27 @@ Object.assign(SKINS, { // content pack 2 (owner, Nov 30 2026: "more content", "n
   KARATE: { slot: 'celeb', name: 'KARATE', rarity: 'Rare', celeb: 'karate', desc: 'High kicks and chops, left and right.' },
   LASSO: { slot: 'celeb', name: 'LASSO', rarity: 'Mythic', celeb: 'lasso', desc: 'Spin an invisible rope over your head, a hand on your hip.' },
 });
+Object.assign(SKINS, { // content pack 3 (owner, Dec 2026: "add more content"): 18 more skins
+  PLATINUM: { slot: 'color', name: 'PLATINUM', rarity: 'Legendary', hex: '#e5e4e2' },
+  MAROON: { slot: 'color', name: 'MAROON', rarity: 'Rare', hex: '#6d1a2e' },
+  PERIWINKLE: { slot: 'color', name: 'PERIWINKLE', rarity: 'Epic', hex: '#9fa8ff' },
+  VOLT_BOOTS: { slot: 'boots', name: 'VOLT', rarity: 'Rare', hex: '#d4ff00' },
+  SAND_BOOTS: { slot: 'boots', name: 'SAND', rarity: 'Rare', hex: '#d8b26e' },
+  NEBULA_BOOTS: { slot: 'boots', name: 'NEBULA', rarity: 'Mythic', hex: '#7a3cff', sparkle: true },
+  MINT_GLOVES: { slot: 'gloves', name: 'MINT GLOVES', rarity: 'Rare', hex: '#7dffc4' },
+  LAVA_GLOVES: { slot: 'gloves', name: 'LAVA GLOVES', rarity: 'Epic', hex: '#ff5a1f' },
+  STORM_MASK: { slot: 'acc', name: 'STORM MASK', rarity: 'Epic', acc: 'mask', hex: '#5a6bff', glow: 0.3 },
+  MINT_BAND: { slot: 'acc', name: 'MINT HEADBAND', rarity: 'Rare', acc: 'band', hex: '#3ddc84' },
+  SUN_SHADES: { slot: 'acc', name: 'SUN SHADES', rarity: 'Legendary', acc: 'shades', hex: '#ffb02e', glow: 0.35 },
+  ROSE_CHAIN: { slot: 'acc', name: 'ROSE CHAIN', rarity: 'Epic', acc: 'chain', hex: '#ff8fb1' },
+  GOLD_CHECK_KIT: { slot: 'kit', name: 'GOLD CHECK', rarity: 'Legendary', pattern: 'checker', trim: '#ffcf3d', desc: 'A checkerboard in your team colours, with gold trim.' },
+  SKY_CHEVRON_KIT: { slot: 'kit', name: 'SKY CHEVRON', rarity: 'Epic', pattern: 'chevron', trim: '#7fd1ff', desc: 'Arrows down the shirt in your team colours, with sky blue trim.' },
+  CITRUS_BALL: { slot: 'ball', name: 'CITRUS', rarity: 'Rare', ball: ['#ffe14d', '#2aa34a'], desc: 'Lemon yellow with lime green patches.' },
+  NEBULA_BALL: { slot: 'ball', name: 'NEBULA', rarity: 'Mythic', ball: ['#1b0f3b', '#ff5fb0'], desc: 'Deep space purple with pink star clouds.' },
+  SURF: { slot: 'celeb', name: 'SURF', rarity: 'Epic', celeb: 'surf', desc: 'Ride an invisible wave, arms out, swaying side to side.' },
+  ROCKET: { slot: 'celeb', name: 'ROCKET', rarity: 'Legendary', celeb: 'rocket', desc: 'Crouch down, then blast off into the air with sparks under your feet.' },
+  SPRINKLER: { slot: 'celeb', name: 'SPRINKLER', rarity: 'Rare', celeb: 'sprinkler', desc: 'One hand behind your head, the other arm sweeping round in little steps.' },
+});
 const SKIN_IDS = Object.keys(SKINS).filter((k) => !SKINS[k].base && !SKINS[k].pass && !SKINS[k].obj); // what spins can give (not pass or GOALS rewards)
 const LOCKER_SKIN_IDS = Object.keys(SKINS).filter((k) => !SKINS[k].base);
 /** the concrete colours and shapes a player model is built from: the style's defaults with skins on top */
@@ -1408,7 +1479,7 @@ const ROLE_INFO = { GK: ['KEEPER', 'SAVE THEIR SHOTS'], ST: ['STRIKER', 'SCORE G
 const leadRole = (roles) => roles.filter((r) => r !== 'GK').sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b))[0];
 const teamSizeFor = (mode, rp) => { if (mode === 'duel') return 2; if (mode === 'quick') return 4; if (mode !== 'ranked' && mode !== 'rankedsolo') return 3; const t = tierOf(rp); return t >= 4 ? 5 : t >= 2 ? 4 : 3; };
 /* the featured mode changes every 3 hours on a fixed schedule from the clock (UTC), so everyone sees the same one */
-const FEATURED = ['hot', 'heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
+const FEATURED = ['power', 'hot', 'heist', 'koth', 'mega', 'volleys', 'duel', 'lawless'], FEATURED_MS = 3 * 3600 * 1000;
 /** how each mode looks in the menus (owner, Nov 25 2026: "make the ui better especially the mode choosers"): its pixel icon
     (ICON_MAPS, drawn in its colour), its colour, one plain line, and its group in MORE MODES (none: not listed there) */
 const MODE_ART = {
@@ -1417,6 +1488,7 @@ const MODE_ART = {
   chaos: { icon: 'dice', hex: '#ff5fb0', group: 'new', line: 'The rules change every 25 seconds: moon ball, turbo, giants and more.' },
   bomb: { icon: 'bomb', hex: '#ff8a2a', group: 'new', line: 'The ball is a bomb. If it goes off in your half, they score.' },
   hot: { icon: 'flame', hex: '#ff5a1f', group: 'new', line: 'The ball is red hot. Hold it for more than 2 seconds and it burns loose. Pass, pass, shoot!' },
+  power: { icon: 'bolt', hex: '#ffcf3d', group: 'new', line: 'Every 30 seconds the ball turns gold for 10. Score with the gold ball and the goal counts twice.' },
   tiny: { icon: 'goal', hex: '#7ff5bd', group: 'new', line: 'Tiny goals and no keepers. Aim carefully.' },
   heist: { icon: 'core', hex: '#b65cff', group: 'party', line: 'Score to take their cores and powers. Win and snap them away.' },
   mega: { icon: 'full', hex: '#2ee38f', group: 'party', line: 'The goal is as wide as the whole pitch.' },
@@ -1618,6 +1690,8 @@ const CHAOS_TWISTS = {
    When it goes off, everyone within BOMB_R is knocked over and the team in whose half it went off gives away a point */
 const BOMB_FUSE = 15, BOMB_R = 6.5;
 const HOT_HOLD = 2.2; // HOT BALL: seconds you can keep the ball before it burns loose
+const POWER_FIRST = 20, POWER_GAP = 30, POWER_LEN = 10; // POWER BALL: the first gold ball after 20s of play, then 10s of gold every 30s
+const SKYFALL_G = 1.8, BLINK_DIST = 5, REWIND_BACK = 2, SWAP_RANGE = 30; // content pack 3 moves
 const heistValue = (v) => v.reduce((a, r) => a + HEIST_VAL[r], 0);
 function featuredAt(now = Date.now()) { const k = Math.floor(now / FEATURED_MS); return { mode: FEATURED[((k % FEATURED.length) + FEATURED.length) % FEATURED.length], left: (k + 1) * FEATURED_MS - now }; }
 

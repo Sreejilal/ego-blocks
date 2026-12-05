@@ -22,6 +22,7 @@ const MODES = {
   chaos: { name: 'CHAOS', ranked: false, items: false, chaos: true, tip: 'THE RULES CHANGE EVERY 25 SECONDS' },
   bomb: { name: 'BOMB BALL', ranked: false, items: false, bomb: true, tip: 'THE BALL IS A BOMB · IF IT GOES OFF IN YOUR HALF, THEY SCORE' },
   hot: { name: 'HOT BALL', ranked: false, items: false, hot: true, tip: 'THE BALL IS RED HOT · HOLD IT OVER 2 SECONDS AND IT BURNS LOOSE' }, // owner, Nov 30 2026: "more content"
+  power: { name: 'POWER BALL', ranked: false, items: false, power: true, tip: 'EVERY 30 SECONDS THE BALL TURNS GOLD FOR 10 · A GOLD GOAL COUNTS TWICE' }, // owner, Dec 2026: "add more content"
   drillrun: { name: 'SPRINT DRILL', ranked: false, items: false, drill: 'run' },
   drilldef: { name: 'DEFENDING DRILL', ranked: false, items: false, drill: 'def' },
   drillgk: { name: 'DEFENDING DRILL: IN GOAL', ranked: false, items: false, drill: 'def', keeper: true }, // the same drill, you in goal
@@ -68,6 +69,7 @@ class Match {
     if (this.cfg.chaos) this.chaos = { on: null, t: CHAOS_FIRST, last: null };
     if (this.cfg.bomb) this.bomb = { t: BOMB_FUSE };
     if (this.cfg.hot) this.hot = { t: 0, by: null }; // HOT BALL: how long the one with the ball has held it
+    if (this.cfg.power) this.power = { t: POWER_FIRST, on: false }; // POWER BALL: time to the next gold ball (or left of this one)
     this.growth = !opts.humans && opts.growth ? opts.growth : null; // PLAYER RANKS: your characters' ranks (offline only)
     this.buildTeams(opts);
     // TIREDNESS (owner: "subs are useless"): your MY CLUB matches wear every bot down, so fresh legs from the bench matter;
@@ -319,6 +321,8 @@ class Match {
     if (this.chaos) this.updateChaos(dt);
     if (this.bomb) this.updateBomb(dt);
     if (this.hot) this.updateHot(dt);
+    if (this.power) this.updatePower(dt);
+    this.rewindTrack(dt);
 
     for (const p of this.players) { p.tickTimers(dt); p.computeMods(); }
     if (ph === 'play' || ph === 'out' || ph === 'goal') AI.update(this, dt);
@@ -1816,6 +1820,101 @@ class Match {
   }
   /** HOT BALL (owner, Nov 30 2026: "more content", a new mode): nobody can keep the ball longer than HOT_HOLD seconds or it
       burns loose and bounces away (a keeper holding it in their box, a set piece and kickoffs do not count) */
+  /** POWER BALL (owner, Dec 2026: "add more content"): in open play the ball turns gold for POWER_LEN seconds every
+      POWER_GAP; a goal with the gold ball counts twice (onGoal) and ends it */
+  updatePower(dt) {
+    const P = this.power;
+    if (this.phase === 'play') {
+      P.t -= dt;
+      if (P.t <= 0) {
+        P.on = !P.on; P.t = P.on ? POWER_LEN : POWER_GAP;
+        if (P.on) Hud.banner('POWER BALL!', 'THE BALL IS GOLD · A GOAL NOW COUNTS TWICE', '#ffcf3d', true);
+      }
+    }
+    powerFx(this, dt);
+  }
+  /** CHRONO's REWIND: where each player who has it stood, ten times a second for the last 3 seconds */
+  rewindTrack(dt) {
+    if (this.phase !== 'play') { if (this.rwLive) { this.rwLive = false; for (const p of this.players) p.rw = null; } return; } // only open play (never back to before a kickoff)
+    this.rwLive = true;
+    this.rwT = (this.rwT || 0) - dt; if (this.rwT > 0) return; this.rwT = 0.1;
+    for (const p of this.players) {
+      if (!p.abil || !p.abil.some((a) => a.id === 'rewind')) continue;
+      const h = p.rw || (p.rw = []); h.push({ x: p.pos.x, z: p.pos.z, t: this.time }); if (h.length > 30) h.shift();
+    }
+  }
+  /** REWIND: back to where you stood REWIND_BACK seconds ago (the ball comes too if you have it), then a burst */
+  rewind(p) {
+    const h = p.rw, want = this.time - REWIND_BACK;
+    const s = h && h.find((q) => q.t >= want - 0.05);
+    if (!s || this.time - s.t < 0.8) return 'NOTHING TO GO BACK TO';
+    FX.sparks(p.pos.x, 1, p.pos.z, '#ffd166', 20, 2.2, 0.16, 0.6); FX.ring(p.pos.x, 0.2, p.pos.z, '#ffd166', 1.2, 16);
+    for (let k = 1; k <= 6; k++) FX.sparks(lerp(p.pos.x, s.x, k / 7), 1.1, lerp(p.pos.z, s.z, k / 7), '#ffe9a8', 3, 1.2, 0.1, 0.4); // a trail of light back
+    p.pos.x = s.x; p.pos.z = s.z; p.vel.x = p.vel.z = 0;
+    const b = this.ball; if (b.owner === p) { b.pos.x = p.pos.x + Math.sin(p.yaw) * 0.7; b.pos.z = p.pos.z + Math.cos(p.yaw) * 0.7; b.last.copy(b.pos); }
+    p.fx.burst = Math.max(p.fx.burst || 0, 1.5); h.length = 0;
+    FX.ring(p.pos.x, 0.2, p.pos.z, '#ffd166', 1.6, 20); this.label(p, 'REWIND', '#ffd166'); Sfx.dodge();
+    return true;
+  }
+  /** FLICKER's BLINK: gone, and back d blocks ahead with the ball (inside the pitch), tackle-proof for a moment */
+  blink(p, d) {
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), x0 = p.pos.x, z0 = p.pos.z;
+    const nx = clamp(x0 + fx * d, -F.W + 1.5, F.W - 1.5), nz = clamp(z0 + fz * d, -F.L + 1.5, F.L - 1.5);
+    FX.sparks(x0, 1, z0, p.aura, 24, 2.5, 0.16, 0.6); FX.ring(x0, 0.2, z0, p.aura, 1.2, 16);
+    p.pos.x = nx; p.pos.z = nz;
+    const b = this.ball; if (b.owner === p) { b.pos.x = nx + fx * 0.7; b.pos.z = nz + fz * 0.7; b.last.copy(b.pos); }
+    p.tackleProof = Math.max(p.tackleProof, 0.5);
+    FX.sparks(nx, 1, nz, '#ffffff', 18, 2.5, 0.14, 0.5); FX.ring(nx, 0.2, nz, p.aura, 1.4, 18);
+    if (this.involvesHuman(p)) Shake.add(0.2);
+    Sfx.dodge(); return true;
+  }
+  /** RELAY's SWAP: who to trade places with. You: the teammate you point at (not the keeper, 4 to SWAP_RANGE blocks away);
+      a bot: the free teammate nearest their goal, 6 or more blocks further up than you */
+  swapTarget(p) {
+    const mates = this.teams[p.team].filter((t) => t !== p && !t.isGK && t.state !== 'down');
+    if (p.isHuman) {
+      const yaw = p.camYaw != null ? p.camYaw : this.camYaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      let best = null, bs = -1e9;
+      for (const t of mates) {
+        const dx = t.pos.x - p.pos.x, dz = t.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+        if (d < 4 || d > SWAP_RANGE) continue;
+        const ang = Math.acos(clamp((dx * fx + dz * fz) / d, -1, 1)), sc = -ang * 3 - d * 0.01;
+        if (ang < 1.1 && sc > bs) { bs = sc; best = t; }
+      }
+      return best;
+    }
+    const gz = this.oppGoalZ(p.team), me = Math.abs(gz - p.pos.z);
+    let best = null, bd = 1e9;
+    for (const t of mates) {
+      const d = Math.abs(gz - t.pos.z);
+      if (d > me - 6 || dist2D(t.pos, p.pos) > SWAP_RANGE || this.opponents(p).some((o) => !o.isGK && dist2D(o.pos, t.pos) < 4)) continue;
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+  swapPlaces(p, t) {
+    const b = this.ball, px = p.pos.x, pz = p.pos.z;
+    FX.sparks(px, 1, pz, p.aura, 18, 2, 0.15, 0.5); FX.sparks(t.pos.x, 1, t.pos.z, p.aura, 18, 2, 0.15, 0.5);
+    for (let k = 1; k <= 8; k++) FX.sparks(lerp(px, t.pos.x, k / 9), 1.2, lerp(pz, t.pos.z, k / 9), '#ffffff', 2, 1, 0.1, 0.35);
+    p.pos.x = t.pos.x; p.pos.z = t.pos.z; t.pos.x = px; t.pos.z = pz;
+    p.vel.x = p.vel.z = 0; t.vel.x = t.vel.z = 0;
+    for (const q of [p, t]) if (b.owner === q) { b.pos.x = q.pos.x + Math.sin(q.yaw) * 0.7; b.pos.z = q.pos.z + Math.cos(q.yaw) * 0.7; b.last.copy(b.pos); }
+    p.tackleProof = Math.max(p.tackleProof, 0.4); t.tackleProof = Math.max(t.tackleProof, 0.4);
+    FX.ring(p.pos.x, 0.2, p.pos.z, p.aura, 1.3, 16); this.label(p, 'SWAP!', p.aura); Sfx.dodge();
+  }
+  /** CASCADE's SKYFALL: up high and down steep onto the goal (heavier gravity: gMul), arriving at the aim point */
+  skyfall(p, target) {
+    const b = this.ball;
+    const from = b.owner === p ? V3(p.pos.x + Math.sin(p.yaw) * 0.6, Math.max(b.pos.y, BALL_R), p.pos.z + Math.cos(p.yaw) * 0.6) : b.pos.clone();
+    const tx = clamp(target.x, -F.GW + 0.8, F.GW - 0.8), ty = clamp(target.y, 0.8, F.GH - 0.9);
+    const dx = tx - from.x, dz = target.z - from.z, D = Math.hypot(dx, dz) || 1;
+    const g = BALL_G * SKYFALL_G, T = clamp(0.75 + D * 0.03, 1.0, 1.8);
+    const k = 0.05, E = (1 - Math.exp(-k * T)) / k; // Ball.simulate slows a ball in the air by 5% a second: aim for that, so it lands on the spot
+    if (b.owner === p) b.pos.copy(from);
+    p.stats.shots++;
+    this.kick(p, dx / E, (ty - from.y + g * T / k) / E - g / k, dz / E, { type: 'shot', gMul: SKYFALL_G, curveDecay: 0, trail: '#7fd1ff', special: 'skyfall', keepPos: true, kickStyle: 'strike', kickDur: 0.4 });
+    FX.sparks(from.x, from.y, from.z, '#7fd1ff', 16, 5); Sfx.zap();
+  }
   updateHot(dt) {
     const H = this.hot, b = this.ball, o = b.owner;
     if (this.phase !== 'play' || !o || o.setPiece || this.safeGK(o)) { H.t = 0; H.by = null; }
@@ -2044,12 +2143,15 @@ class Match {
       Hud.banner('NO GOAL', 'ONLY VOLLEYS AND HEADERS COUNT', '#ff4d5e', true); Sfx.deny();
       return;
     }
-    if (this.heist) this.heistSteal(team); else this.score[team] += this.cfg.hill ? 3 : 1;
+    const gold = !!(this.power && this.power.on); // POWER BALL: a goal with the gold ball counts twice, and the gold is used up
+    if (this.heist) this.heistSteal(team); else this.score[team] += (this.cfg.hill ? 3 : 1) + (gold ? 1 : 0);
+    if (gold) { this.power.on = false; this.power.t = POWER_GAP; }
     if (this.fk && this.fk.state === 'flight') { this.fk.state = 'goal'; this.fk.log.push('GOAL'); }
     if (this.cfg.firstTo && this.score[team] >= this.cfg.firstTo) this.pendingEnd = true;
     this.phase = 'goal'; this.phaseT = 0;
     let scorer = b.lastKicker && b.lastKicker.team === team ? b.lastKicker : (b.lastTouch && b.lastTouch.team === team ? b.lastTouch : null);
     const own = !scorer;
+    if (gold && scorer) this.label(scorer, 'GOLD GOAL x2', '#ffcf3d', 1.6);
     let assister = null;
     if (scorer) {
       scorer.stats.goals++;
@@ -2505,6 +2607,13 @@ function hotFx(m, dt) {
   }
 }
 /** HOT BALL: the ball burns loose (offline Hud.burn, online the 'burn' event) */
+/** POWER BALL: gold sparks round the ball while it is gold (offline from Match.updatePower, online from Net.frame) */
+function powerFx(m, dt) {
+  const P = m.power, b = m.ball;
+  if (!P || !P.on || m.phase !== 'play') return;
+  P.fx = (P.fx || 0) - dt;
+  if (P.fx <= 0) { P.fx = P.t < 3 ? 0.03 : 0.06; FX.sparks(b.pos.x, b.pos.y + 0.2, b.pos.z, P.t < 3 ? '#fff3b0' : '#ffcf3d', 2, 1.4, 0.08, 0.4); }
+}
 function hotBurst(x, z) { FX.sparks(x, 0.8, z, '#ff5a1f', 26, 6, 0.2, 0.6); FX.ring(x, 0.25, z, '#ffb02e', 1.8, 22); Sfx.zap(); }
 /** BOMB BALL: the blast where the ball went off (offline Hud.bomb, online the 'bomb' event) */
 function bombBlast(x, z) {
