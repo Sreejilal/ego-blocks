@@ -7,8 +7,10 @@
    decides how often), shares online rooms for their invite button and
    reports how far you are through the GOALS list.
    ===================================================================== */
+const REWARD_GAP = 180; // seconds between two rewarded ads (their rule: do not offer them too often)
 const Portal = {
   on: false, sdk: null, user: null, live: false, adMute: false, sdkMute: false, noChat: false, inRoom: false, adT: 0,
+  noAds: false, adblock: false, midBusy: false, rewardAt: -1e9, ctxOn: false,
   /** before the game starts: their SDK has to start first, it preloads the saved progress */
   async boot() {
     const W = window.CrazyGames;
@@ -49,6 +51,7 @@ const Portal = {
     this.user = (await this.tryAsync(() => sdk.user.getUser())) || null;
     this.try(() => sdk.user.addAuthListener((u) => this.signedIn(u)));
     this.try(() => sdk.game.addJoinRoomListener((p) => this.joinFrom(p)));
+    this.tryAsync(() => sdk.ad.hasAdblock()).then((b) => { this.adblock = b === true; }); // an ad blocker: no bonus ad buttons, a short note instead
   },
   /** their SDK came up after the game had started: the same finishing touches as ready() */
   lateReady() {
@@ -83,9 +86,17 @@ const Portal = {
   tick() {
     if (!this.on) return;
     const live = (Game.state === 'match' && !Game.gate && !Game.intro) || (Game.state === 'online' && !Net.paused && !Net.intro);
+    if (!live && this.ctxOn && Game.state === 'lobby') { this.ctxOn = false; this.try(() => this.sdk.game.clearGameContext()); }
     if (live === this.live) return;
     this.live = live;
     this.try(() => (live ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
+    if (live) this.context();
+  },
+  /** what you are playing, for their bug reports (setGameContext); cleared back on the start screen */
+  context() {
+    const m = Game.match; if (!m) return;
+    this.ctxOn = true;
+    this.try(() => this.sdk.game.setGameContext({ mode: m.mode || Game.lastMode || '', online: Game.state === 'online', room: Game.state === 'online' && Net.room ? Net.room.code : '', teamSize: m.size || 0, story: m.story ? m.story.id || '' : '', style: Save.data.style, build: BUILD.version || '' }));
   },
   /** how far you are through the game, for their portal (reportGameCompletedPercentage, 0 to 100): every step of every
       GOAL (score goals, win matches, ...), so it goes up from any match that gives rewards. Their docs: send it when the
@@ -116,15 +127,42 @@ const Portal = {
     if (!this.on) return;
     this.tick(); // gameplay stop goes out before the ad
     const block = $('ad-block');
-    const done = () => { clearTimeout(this.adT); block.hidden = true; this.adMute = false; this.applyMute(); };
-    block.hidden = false;
+    // the bonus ad button on the results waits for this to finish, and never shows where their ads are off (Basic Launch)
+    const done = (err) => { clearTimeout(this.adT); block.hidden = true; this.adMute = false; this.applyMute(); if (err && err.code === 'adsDisabled') this.noAds = true; if (err && err.code === 'adblock') this.adblock = true; this.midBusy = false; UI.rewardOffer(); };
+    block.hidden = false; this.midBusy = true; UI.rewardOffer();
     this.adT = setTimeout(done, 6000); // no ad started: carry on
     try {
       this.sdk.ad.requestAd('midgame', {
         adStarted: () => { clearTimeout(this.adT); this.adT = setTimeout(done, 120000); this.adMute = true; this.applyMute(); },
-        adFinished: done, adError: done,
+        adFinished: () => done(), adError: (e) => done(e),
       });
     } catch (e) { done(); }
+  },
+  /** a bonus ad may be offered now: their ads work here, no ad blocker, the end of match ad is over and the last bonus
+      ad was REWARD_GAP or more ago */
+  canReward() { return this.on && !this.noAds && !this.adblock && !this.midBusy && performance.now() / 1000 - this.rewardAt >= REWARD_GAP; },
+  /** a rewarded ad (their rules: the player asks for it, the reward only when it finished, never on an error, the game
+      blocked and quiet while it plays). ok() pays, no(err) says why not */
+  rewarded(ok, no) {
+    if (!this.on) { no({ code: 'other' }); return; }
+    const block = $('ad-block');
+    let over = false;
+    const end = (err) => {
+      if (over) return; over = true;
+      clearTimeout(this.adT); block.hidden = true; this.adMute = false; this.applyMute();
+      if (!err) { this.rewardAt = performance.now() / 1000; ok(); return; }
+      if (err.code === 'adsDisabled') this.noAds = true;
+      if (err.code === 'adblock') this.adblock = true;
+      no(err);
+    };
+    block.hidden = false;
+    this.adT = setTimeout(() => end({ code: 'unfilled' }), 10000); // nothing started: no ad right now
+    try {
+      this.sdk.ad.requestAd('rewarded', {
+        adStarted: () => { clearTimeout(this.adT); this.adT = setTimeout(() => end({ code: 'other' }), 120000); this.adMute = true; this.applyMute(); },
+        adFinished: () => end(null), adError: (e) => end(e || { code: 'other' }),
+      });
+    } catch (e) { end({ code: 'other' }); }
   },
   /** sound is off when you turned it off, while an ad plays, or when their page mutes the game */
   applyMute() { Sfx.setMuted(!!Save.data.settings.mute || this.adMute || this.sdkMute); },

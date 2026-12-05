@@ -1247,7 +1247,11 @@ body.intro #touch, body.intro #hud, body.intro #labels { visibility: hidden; }
 .on-pub { display: grid; gap: 4px; padding: 8px 10px; background: rgba(61,125,255,.16); border: var(--px) solid var(--ink); }
 .on-pub[hidden] { display: none; }
 .on-pub b { font-family: var(--font-display); font-weight: 400; font-size: 28px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
-.on-pub .btn { justify-self: start; margin-top: 4px; } /* PLAY BOTS WHILE YOU WAIT */
+.on-pub .btn { justify-self: start; margin-top: 4px; }
+.ad-x2 { display: flex; justify-content: center; padding-top: 6px; min-height: 0; min-width: 0; } .ad-x2 .btn { max-width: 100%; text-align: left; } .ad-x2:empty { display: none; }
+.ad-btn { display: inline-flex; align-items: center; gap: 8px; background: #2a1f00; border-color: var(--gold); color: var(--gold); } .ad-btn img { width: 24px; height: 24px; }
+.ad-got { font-family: var(--font-display); font-size: 22px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.ad-bump { color: var(--gold); animation: adBump .5s steps(4); } @keyframes adBump { 50% { transform: scale(1.35); } } /* PLAY BOTS WHILE YOU WAIT */
 .cg-acct { display: inline-flex; align-items: center; gap: 6px; }
 .cg-acct[data-in="1"] { padding: 4px 10px 4px 4px; }
 .cg-pic { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 2px solid var(--ink); background: var(--slate); flex: none; }
@@ -1618,6 +1622,7 @@ body.touch .howto .touchsec { order: -1; }
   .dialog .row .btn { font-size: 26px; padding: 6px 14px 9px; }
   #scr-results .dialog { width: min(760px, 100%); grid-template-columns: 1fr 1fr; align-items: start; }
   #scr-results .dialog > h2, #scr-results .dialog > .res-score, #scr-results .dialog > .row { grid-column: 1 / -1; }
+  .ad-btn { font-size: 17px; padding: 4px 10px 6px; } .ad-btn img { width: 18px; height: 18px; } .ad-btn .sub { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .toast, .banner.pop .big, .sp-result, #touch .tb, #cutin .ci-lines { animation: none !important; transition: none !important; }
@@ -2606,6 +2611,7 @@ const ICON_MAPS = {
   chain: ['............', '.A........A.', '.A........A.', '..A......A..', '..A......A..', '...A....A...', '...A....A...', '....A..A....', '.....AA.....', '....kAAk....', '....kAAk....', '.....kk.....'],
   celeb: ['............', '..A......A..', '..A..kk..A..', '...A.kk.A...', '....AAAA....', '.....AA.....', '.....AA.....', '....A..A....', '...A....A...', '..A......A..', '............', '............'],
   full: ['kkkkk..kkkkk', 'kwwwk..kwwwk', 'kwkk....kkwk', 'kwk......kwk', 'kk........kk', '............', '............', 'kk........kk', 'kwk......kwk', 'kwkk....kkwk', 'kwwwk..kwwwk', 'kkkkk..kkkkk'],
+  video: ['............', 'kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwwkwwwwwwwk', 'kwwkkwwwwwwk', 'kwwkOkkwwwwk', 'kwwkOOOkwwwk', 'kwwkOkkwwwwk', 'kwwkkwwwwwwk', 'kwwkwwwwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk'],
   pause: ['............', '............', '.kkkk..kkkk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kkkk..kkkk.', '............', '............'],
 };
 const ICON_PAL_BASE = {
@@ -10200,6 +10206,8 @@ const Input = {
     });
     window.addEventListener('keyup', (e) => { this.down.delete(e.code); this.up.add(e.code); });
     window.addEventListener('blur', () => { this.down.clear(); if (this.mouseL) this.up.add('Mouse0'); if (this.mouseR) this.up.add('Mouse2'); this.mouseL = this.mouseR = false; });
+    const wake = () => Sfx.init(); // iPhones only let sound start (or start again after a call) from a touchend or a click; touch controls use pointerdown
+    window.addEventListener('touchend', wake, { capture: true, passive: true }); window.addEventListener('click', wake, true);
     canvas.addEventListener('mousedown', (e) => {
       if (!Game.playing() || Net.paused) return;
       e.preventDefault();
@@ -11547,8 +11555,10 @@ const Cine = {
    decides how often), shares online rooms for their invite button and
    reports how far you are through the GOALS list.
    ===================================================================== */
+const REWARD_GAP = 180; // seconds between two rewarded ads (their rule: do not offer them too often)
 const Portal = {
   on: false, sdk: null, user: null, live: false, adMute: false, sdkMute: false, noChat: false, inRoom: false, adT: 0,
+  noAds: false, adblock: false, midBusy: false, rewardAt: -1e9, ctxOn: false,
   /** before the game starts: their SDK has to start first, it preloads the saved progress */
   async boot() {
     const W = window.CrazyGames;
@@ -11589,6 +11599,7 @@ const Portal = {
     this.user = (await this.tryAsync(() => sdk.user.getUser())) || null;
     this.try(() => sdk.user.addAuthListener((u) => this.signedIn(u)));
     this.try(() => sdk.game.addJoinRoomListener((p) => this.joinFrom(p)));
+    this.tryAsync(() => sdk.ad.hasAdblock()).then((b) => { this.adblock = b === true; }); // an ad blocker: no bonus ad buttons, a short note instead
   },
   /** their SDK came up after the game had started: the same finishing touches as ready() */
   lateReady() {
@@ -11623,9 +11634,17 @@ const Portal = {
   tick() {
     if (!this.on) return;
     const live = (Game.state === 'match' && !Game.gate && !Game.intro) || (Game.state === 'online' && !Net.paused && !Net.intro);
+    if (!live && this.ctxOn && Game.state === 'lobby') { this.ctxOn = false; this.try(() => this.sdk.game.clearGameContext()); }
     if (live === this.live) return;
     this.live = live;
     this.try(() => (live ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
+    if (live) this.context();
+  },
+  /** what you are playing, for their bug reports (setGameContext); cleared back on the start screen */
+  context() {
+    const m = Game.match; if (!m) return;
+    this.ctxOn = true;
+    this.try(() => this.sdk.game.setGameContext({ mode: m.mode || Game.lastMode || '', online: Game.state === 'online', room: Game.state === 'online' && Net.room ? Net.room.code : '', teamSize: m.size || 0, story: m.story ? m.story.id || '' : '', style: Save.data.style, build: BUILD.version || '' }));
   },
   /** how far you are through the game, for their portal (reportGameCompletedPercentage, 0 to 100): every step of every
       GOAL (score goals, win matches, ...), so it goes up from any match that gives rewards. Their docs: send it when the
@@ -11656,15 +11675,42 @@ const Portal = {
     if (!this.on) return;
     this.tick(); // gameplay stop goes out before the ad
     const block = $('ad-block');
-    const done = () => { clearTimeout(this.adT); block.hidden = true; this.adMute = false; this.applyMute(); };
-    block.hidden = false;
+    // the bonus ad button on the results waits for this to finish, and never shows where their ads are off (Basic Launch)
+    const done = (err) => { clearTimeout(this.adT); block.hidden = true; this.adMute = false; this.applyMute(); if (err && err.code === 'adsDisabled') this.noAds = true; if (err && err.code === 'adblock') this.adblock = true; this.midBusy = false; UI.rewardOffer(); };
+    block.hidden = false; this.midBusy = true; UI.rewardOffer();
     this.adT = setTimeout(done, 6000); // no ad started: carry on
     try {
       this.sdk.ad.requestAd('midgame', {
         adStarted: () => { clearTimeout(this.adT); this.adT = setTimeout(done, 120000); this.adMute = true; this.applyMute(); },
-        adFinished: done, adError: done,
+        adFinished: () => done(), adError: (e) => done(e),
       });
     } catch (e) { done(); }
+  },
+  /** a bonus ad may be offered now: their ads work here, no ad blocker, the end of match ad is over and the last bonus
+      ad was REWARD_GAP or more ago */
+  canReward() { return this.on && !this.noAds && !this.adblock && !this.midBusy && performance.now() / 1000 - this.rewardAt >= REWARD_GAP; },
+  /** a rewarded ad (their rules: the player asks for it, the reward only when it finished, never on an error, the game
+      blocked and quiet while it plays). ok() pays, no(err) says why not */
+  rewarded(ok, no) {
+    if (!this.on) { no({ code: 'other' }); return; }
+    const block = $('ad-block');
+    let over = false;
+    const end = (err) => {
+      if (over) return; over = true;
+      clearTimeout(this.adT); block.hidden = true; this.adMute = false; this.applyMute();
+      if (!err) { this.rewardAt = performance.now() / 1000; ok(); return; }
+      if (err.code === 'adsDisabled') this.noAds = true;
+      if (err.code === 'adblock') this.adblock = true;
+      no(err);
+    };
+    block.hidden = false;
+    this.adT = setTimeout(() => end({ code: 'unfilled' }), 10000); // nothing started: no ad right now
+    try {
+      this.sdk.ad.requestAd('rewarded', {
+        adStarted: () => { clearTimeout(this.adT); this.adT = setTimeout(() => end({ code: 'other' }), 120000); this.adMute = true; this.applyMute(); },
+        adFinished: () => end(null), adError: (e) => end(e || { code: 'other' }),
+      });
+    } catch (e) { end({ code: 'other' }); }
   },
   /** sound is off when you turned it off, while an ad plays, or when their page mutes the game */
   applyMute() { Sfx.setMuted(!!Save.data.settings.mute || this.adMute || this.sdkMute); },
@@ -16617,6 +16663,7 @@ const UI = {
       else if (Game.lastStory) StoryUI.go(Game.storyNext || Game.lastStory); // STORY: the next event (its scene first), or this one again
       else Game.startMatch(Game.lastMode || 'quick');
     });
+    $('r-earn').addEventListener('click', (e) => { if (e.target.closest('#r-adx2')) this.watchAd(); }); // WATCH AN AD: x2 EMERALDS (CrazyGames)
     click('r-lobby', () => { if (Game.lastMode === 'online') Net.send({ t: 'leave' }); const st = !!Game.lastStory, tr = !!(MODES[Game.lastMode] && MODES[Game.lastMode].drill); Game.toLobby(); if (st) this.show('story'); else if (tr) this.show('train'); });
     click('go-story', () => this.show('story'));
     click('go-team', () => this.show('team'));
@@ -17072,7 +17119,9 @@ const UI = {
       $('r-earn').innerHTML = `<div class="st-res ${S.ok ? 'ok' : 'no'}"><b>${S.ok ? 'EVENT DONE' : 'NOT YET'}: ${esc(e.title)}</b><span>GOAL: ${Story.goalText(e.goal)}</span>`
         + (S.first ? S.got.map((t) => `<span class="st-got">${esc(t)}</span>`).join('') : S.ok ? '<span>YOU HAD THIS EVENT\'S REWARD ALREADY</span>' : '<span>TRY AGAIN. THE REWARD IS STILL WAITING</span>') + '</div>';
     } else
-    $('r-earn').innerHTML = (r.idle ? `<div class="idle-note"><span>${r.noReward === 'rank' ? 'THEY WERE FAR BELOW YOUR RANK, SO THIS MATCH GIVES NO REWARDS' : r.noReward === 'fun' ? 'THIS MODE IS JUST FOR FUN, SO IT GIVES NO REWARDS. QUICK MATCH, RANKED AND LAWLESS DO, AND SO DOES EVERY MODE WITH FRIENDS' : 'A BOT PLAYED FOR YOU, SO THIS MATCH GIVES NO REWARDS'}</span></div>` : '') + r.earn.map(([k, v]) => `<div><span>${esc(k)}</span><span>+${v}</span></div>`).join('') + `<div class="tot"><span>EMERALDS EARNED</span><span>+${r.emeralds}</span></div>`;
+    $('r-earn').innerHTML = (r.idle ? `<div class="idle-note"><span>${r.noReward === 'rank' ? 'THEY WERE FAR BELOW YOUR RANK, SO THIS MATCH GIVES NO REWARDS' : r.noReward === 'fun' ? 'THIS MODE IS JUST FOR FUN, SO IT GIVES NO REWARDS. QUICK MATCH, RANKED AND LAWLESS DO, AND SO DOES EVERY MODE WITH FRIENDS' : 'A BOT PLAYED FOR YOU, SO THIS MATCH GIVES NO REWARDS'}</span></div>` : '') + r.earn.map(([k, v]) => `<div><span>${esc(k)}</span><span>+${v}</span></div>`).join('') + `<div class="tot"><span>EMERALDS EARNED</span><span id="r-tot">+${r.emeralds}</span></div><div class="ad-x2" id="r-ad"></div>`;
+    this.adOffer = !r.story && r.emeralds > 0 && Portal.on ? { em: r.emeralds, got: false, msg: '', busy: false } : null;
+    this.rewardOffer();
     if (r.ranked) {
       const tier = tierOf(r.rpAfter), moved = tierOf(r.rpBefore) !== tier;
       const delta = r.rpAfter - r.rpBefore;
@@ -17094,6 +17143,35 @@ const UI = {
     if (r.goalsDone && r.goalsDone.length) $('r-daily').innerHTML += r.goalsDone.map((t) => `<span class="label pl-tier">GOAL DONE: ${esc(t)}</span>`).join('');
     $('hint').hidden = true;
     $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+  },
+  /** CrazyGames only: after a match that paid emeralds, WATCH AN AD: x2 EMERALDS (a rewarded ad: you choose it, it pays
+      when the ad has finished). Hidden while the end of match ad runs, where their ads are off, with an ad blocker (a
+      short note instead), and for REWARD_GAP seconds after the last one */
+  adOffer: null,
+  rewardOffer() {
+    const el = $('r-ad'), o = this.adOffer;
+    if (!el) return;
+    if (!o) { el.innerHTML = ''; return; }
+    if (o.got) { el.innerHTML = `<span class="ad-got">DOUBLED! +${o.em} MORE EMERALDS</span>`; return; }
+    if (o.msg) { el.innerHTML = `<span class="label">${esc(o.msg)}</span>`; return; }
+    if (Portal.adblock) { el.innerHTML = '<span class="label">BONUS ADS ARE OFF WHILE AN AD BLOCKER IS ON</span>'; return; }
+    if (o.busy) { el.innerHTML = '<button class="btn small ad-btn" type="button" disabled>LOADING THE AD...</button>'; return; }
+    el.innerHTML = Portal.canReward() ? `<button class="btn small ad-btn" id="r-adx2" type="button"><img class="px" alt="" src="${iconURL('video')}">WATCH AN AD: x2 EMERALDS <span class="sub">+${o.em} MORE</span></button>` : '';
+  },
+  watchAd() {
+    const o = this.adOffer;
+    if (!o || o.got || o.busy || !Portal.canReward()) return;
+    o.busy = true; this.rewardOffer();
+    Portal.rewarded(() => {
+      o.busy = false; o.got = true;
+      Save.data.emeralds += o.em; Save.save();
+      const t = $('r-tot'); if (t) { t.textContent = '+' + o.em * 2; t.classList.add('ad-bump'); }
+      Sfx.coin(); this.rewardOffer();
+    }, (err) => {
+      o.busy = false;
+      o.msg = err && err.code === 'adblock' ? 'BONUS ADS ARE OFF WHILE AN AD BLOCKER IS ON' : err && err.code === 'adsDisabled' ? '' : 'NO AD RIGHT NOW. TRY AGAIN AFTER YOUR NEXT MATCH';
+      this.rewardOffer();
+    });
   },
   /** TRAINING: a drill's result (Drill.finish): the time or the attacks stopped, the stars, the rewards for new stars */
   showDrill(o, S) {

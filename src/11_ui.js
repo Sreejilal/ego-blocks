@@ -745,6 +745,7 @@ const UI = {
       else if (Game.lastStory) StoryUI.go(Game.storyNext || Game.lastStory); // STORY: the next event (its scene first), or this one again
       else Game.startMatch(Game.lastMode || 'quick');
     });
+    $('r-earn').addEventListener('click', (e) => { if (e.target.closest('#r-adx2')) this.watchAd(); }); // WATCH AN AD: x2 EMERALDS (CrazyGames)
     click('r-lobby', () => { if (Game.lastMode === 'online') Net.send({ t: 'leave' }); const st = !!Game.lastStory, tr = !!(MODES[Game.lastMode] && MODES[Game.lastMode].drill); Game.toLobby(); if (st) this.show('story'); else if (tr) this.show('train'); });
     click('go-story', () => this.show('story'));
     click('go-team', () => this.show('team'));
@@ -1200,7 +1201,9 @@ const UI = {
       $('r-earn').innerHTML = `<div class="st-res ${S.ok ? 'ok' : 'no'}"><b>${S.ok ? 'EVENT DONE' : 'NOT YET'}: ${esc(e.title)}</b><span>GOAL: ${Story.goalText(e.goal)}</span>`
         + (S.first ? S.got.map((t) => `<span class="st-got">${esc(t)}</span>`).join('') : S.ok ? '<span>YOU HAD THIS EVENT\'S REWARD ALREADY</span>' : '<span>TRY AGAIN. THE REWARD IS STILL WAITING</span>') + '</div>';
     } else
-    $('r-earn').innerHTML = (r.idle ? `<div class="idle-note"><span>${r.noReward === 'rank' ? 'THEY WERE FAR BELOW YOUR RANK, SO THIS MATCH GIVES NO REWARDS' : r.noReward === 'fun' ? 'THIS MODE IS JUST FOR FUN, SO IT GIVES NO REWARDS. QUICK MATCH, RANKED AND LAWLESS DO, AND SO DOES EVERY MODE WITH FRIENDS' : 'A BOT PLAYED FOR YOU, SO THIS MATCH GIVES NO REWARDS'}</span></div>` : '') + r.earn.map(([k, v]) => `<div><span>${esc(k)}</span><span>+${v}</span></div>`).join('') + `<div class="tot"><span>EMERALDS EARNED</span><span>+${r.emeralds}</span></div>`;
+    $('r-earn').innerHTML = (r.idle ? `<div class="idle-note"><span>${r.noReward === 'rank' ? 'THEY WERE FAR BELOW YOUR RANK, SO THIS MATCH GIVES NO REWARDS' : r.noReward === 'fun' ? 'THIS MODE IS JUST FOR FUN, SO IT GIVES NO REWARDS. QUICK MATCH, RANKED AND LAWLESS DO, AND SO DOES EVERY MODE WITH FRIENDS' : 'A BOT PLAYED FOR YOU, SO THIS MATCH GIVES NO REWARDS'}</span></div>` : '') + r.earn.map(([k, v]) => `<div><span>${esc(k)}</span><span>+${v}</span></div>`).join('') + `<div class="tot"><span>EMERALDS EARNED</span><span id="r-tot">+${r.emeralds}</span></div><div class="ad-x2" id="r-ad"></div>`;
+    this.adOffer = !r.story && r.emeralds > 0 && Portal.on ? { em: r.emeralds, got: false, msg: '', busy: false } : null;
+    this.rewardOffer();
     if (r.ranked) {
       const tier = tierOf(r.rpAfter), moved = tierOf(r.rpBefore) !== tier;
       const delta = r.rpAfter - r.rpBefore;
@@ -1222,6 +1225,35 @@ const UI = {
     if (r.goalsDone && r.goalsDone.length) $('r-daily').innerHTML += r.goalsDone.map((t) => `<span class="label pl-tier">GOAL DONE: ${esc(t)}</span>`).join('');
     $('hint').hidden = true;
     $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+  },
+  /** CrazyGames only: after a match that paid emeralds, WATCH AN AD: x2 EMERALDS (a rewarded ad: you choose it, it pays
+      when the ad has finished). Hidden while the end of match ad runs, where their ads are off, with an ad blocker (a
+      short note instead), and for REWARD_GAP seconds after the last one */
+  adOffer: null,
+  rewardOffer() {
+    const el = $('r-ad'), o = this.adOffer;
+    if (!el) return;
+    if (!o) { el.innerHTML = ''; return; }
+    if (o.got) { el.innerHTML = `<span class="ad-got">DOUBLED! +${o.em} MORE EMERALDS</span>`; return; }
+    if (o.msg) { el.innerHTML = `<span class="label">${esc(o.msg)}</span>`; return; }
+    if (Portal.adblock) { el.innerHTML = '<span class="label">BONUS ADS ARE OFF WHILE AN AD BLOCKER IS ON</span>'; return; }
+    if (o.busy) { el.innerHTML = '<button class="btn small ad-btn" type="button" disabled>LOADING THE AD...</button>'; return; }
+    el.innerHTML = Portal.canReward() ? `<button class="btn small ad-btn" id="r-adx2" type="button"><img class="px" alt="" src="${iconURL('video')}">WATCH AN AD: x2 EMERALDS <span class="sub">+${o.em} MORE</span></button>` : '';
+  },
+  watchAd() {
+    const o = this.adOffer;
+    if (!o || o.got || o.busy || !Portal.canReward()) return;
+    o.busy = true; this.rewardOffer();
+    Portal.rewarded(() => {
+      o.busy = false; o.got = true;
+      Save.data.emeralds += o.em; Save.save();
+      const t = $('r-tot'); if (t) { t.textContent = '+' + o.em * 2; t.classList.add('ad-bump'); }
+      Sfx.coin(); this.rewardOffer();
+    }, (err) => {
+      o.busy = false;
+      o.msg = err && err.code === 'adblock' ? 'BONUS ADS ARE OFF WHILE AN AD BLOCKER IS ON' : err && err.code === 'adsDisabled' ? '' : 'NO AD RIGHT NOW. TRY AGAIN AFTER YOUR NEXT MATCH';
+      this.rewardOffer();
+    });
   },
   /** TRAINING: a drill's result (Drill.finish): the time or the attacks stopped, the stars, the rewards for new stars */
   showDrill(o, S) {

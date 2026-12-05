@@ -23,6 +23,8 @@ const Input = {
     });
     window.addEventListener('keyup', (e) => { this.down.delete(e.code); this.up.add(e.code); });
     window.addEventListener('blur', () => { this.down.clear(); if (this.mouseL) this.up.add('Mouse0'); if (this.mouseR) this.up.add('Mouse2'); this.mouseL = this.mouseR = false; });
+    const wake = () => Sfx.init(); // iPhones only let sound start (or start again after a call) from a touchend or a click; touch controls use pointerdown
+    window.addEventListener('touchend', wake, { capture: true, passive: true }); window.addEventListener('click', wake, true);
     canvas.addEventListener('mousedown', (e) => {
       if (!Game.playing() || Net.paused) return;
       e.preventDefault();

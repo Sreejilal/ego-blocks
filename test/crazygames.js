@@ -42,6 +42,7 @@ const FAKE_SDK = `(() => {
       inviteLink: (p) => { cg.calls.push('inviteLink:' + JSON.stringify(p)); const l = 'https://www.crazygames.com/game/scorz?room=' + p.room; return P.asyncLink ? new Promise((r) => setTimeout(() => r(l), 50)) : l; }, // their docs show it both ways
       get inviteParams() { return cg.invite; }, get isInstantMultiplayer() { return cg.instant; },
       getInviteParam: (k) => (cg.invite && cg.invite[k]) || null,
+      setGameContext: (o) => { cg.calls.push('setGameContext:' + JSON.stringify(o)); }, clearGameContext: rec('clearGameContext'),
     },
     user: {
       get isUserAccountAvailable() { return true; },
@@ -53,7 +54,7 @@ const FAKE_SDK = `(() => {
     },
     data: { getItem: (k) => (k in cg.data ? cg.data[k] : null), setItem: (k, v) => { cg.data[k] = String(v); }, removeItem: (k) => { cg.calls.push('data.removeItem:' + k); delete cg.data[k]; }, clear: () => { cg.calls.push('data.clear'); cg.data = {}; } },
     ad: {
-      requestAd: (type, cb) => { cg.calls.push('ad:' + type); setTimeout(() => { cg.adOn = true; cb.adStarted && cb.adStarted(); setTimeout(() => { cg.adOn = false; cb.adFinished && cb.adFinished(); }, 700); }, 80); },
+      requestAd: (type, cb) => { cg.calls.push('ad:' + type); if (cg.adErr) { const code = cg.adErr; setTimeout(() => cb.adError && cb.adError({ code, message: code }), 50); return; } setTimeout(() => { cg.adOn = true; cb.adStarted && cb.adStarted(); setTimeout(() => { cg.adOn = false; cb.adFinished && cb.adFinished(); }, 700); }, 80); },
       hasAdblock: async () => false,
     },
   } };
@@ -112,9 +113,27 @@ const FAKE_SDK = `(() => {
   check('the final whistle: gameplay stop, happytime for a win, then a midgame ad', c2.slice(c1.length).filter((c) => /gameplay|happytime|ad:/.test(c)).join(',') === 'gameplayStop,happytime,ad:midgame', c2.slice(c1.length));
   check('during the ad the screen is blocked and the sound is off', during.block && during.muted && during.ad, during);
   check('after the ad: unblocked, sound back on, progress saved in their Data module', !after.block && !after.muted && after.saved === 1, after);
+  const ctx = c2.find((c) => /^setGameContext/.test(c));
+  check('their bug reports get the game context when a match is played (setGameContext: the mode)', !!ctx && /"mode":"quick"/.test(ctx) && /"online":false/.test(ctx), ctx);
+  // a rewarded ad: WATCH AN AD: x2 EMERALDS, shown once the end of match ad is over
+  const offer = await A.evaluate(() => { const b = document.getElementById('r-adx2'); return { shown: !!b, text: b && b.textContent, em: EGO.Save.data.emeralds, tot: document.getElementById('r-tot').textContent }; });
+  check('after the end of match ad, the results offer WATCH AN AD: x2 EMERALDS', offer.shown && /WATCH AN AD: x2 EMERALDS/.test(offer.text) && /\+\d+ MORE/.test(offer.text), offer);
+  await A.click('#r-adx2'); await sleep(250);
+  const rDuring = await A.evaluate(() => ({ block: !document.getElementById('ad-block').hidden, muted: EGO.Sfx.muted, em: EGO.Save.data.emeralds }));
+  await sleep(1000);
+  const rAfter = await A.evaluate(() => ({ block: !document.getElementById('ad-block').hidden, muted: EGO.Sfx.muted, em: EGO.Save.data.emeralds, got: document.getElementById('r-ad').textContent, tot: document.getElementById('r-tot').textContent, btn: !!document.getElementById('r-adx2') }));
+  const won = +offer.tot.replace('+', '');
+  check('the rewarded ad: blocked and quiet while it plays, no emeralds until it finished', (await calls(A)).includes('ad:rewarded') && rDuring.block && rDuring.muted && rDuring.em === offer.em, rDuring);
+  check('when it finished: the emeralds doubled, DOUBLED! shows, sound back on, no second offer', rAfter.em === offer.em + won && /DOUBLED! \+\d+ MORE EMERALDS/.test(rAfter.got) && rAfter.tot === '+' + won * 2 && !rAfter.block && !rAfter.muted && !rAfter.btn, rAfter);
+  // no ad to show: no reward, a try later note; their ads off (Basic Launch): the offer never shows again
+  const noFill = await A.evaluate(() => new Promise((ok) => { const P = EGO.Portal, UI = EGO.UI; window.__cg.adErr = 'unfilled'; P.rewardAt = -1e9; UI.adOffer = { em: 40, got: false, msg: '', busy: false }; const em = EGO.Save.data.emeralds; UI.watchAd(); setTimeout(() => ok({ em: EGO.Save.data.emeralds - em, txt: document.getElementById('r-ad').textContent }), 400); }));
+  check('no ad right now: no emeralds and a TRY AGAIN note (no button left that does nothing)', noFill.em === 0 && /NO AD RIGHT NOW/.test(noFill.txt), noFill);
+  const off = await A.evaluate(() => new Promise((ok) => { const P = EGO.Portal, UI = EGO.UI; window.__cg.adErr = 'adsDisabled'; P.rewardAt = -1e9; UI.adOffer = { em: 40, got: false, msg: '', busy: false }; P.midgame(); setTimeout(() => { window.__cg.adErr = null; ok({ noAds: P.noAds, btn: !!document.getElementById('r-adx2'), can: P.canReward() }); P.noAds = false; }, 400); }));
+  check('where their ads are off (the end of match ad says adsDisabled), no bonus ad button', off.noAds && !off.btn && !off.can, off);
   const comp = c2.filter((c) => /^completed/.test(c));
   check('game completion is reported: 0% when the game loads, then up when a GOAL step is done (1 of 31 steps: 3%)', c0.includes('completed:0') && comp.join(',') === 'completed:0,completed:3', comp);
   await A.evaluate(() => EGO.Game.toLobby()); await sleep(300);
+  check('back on the start screen the game context is cleared', (await calls(A)).includes('clearGameContext'));
 
   // their account
   const top0 = await A.evaluate(() => { const b = document.getElementById('cg-acct'), r = b.getBoundingClientRect(); return { shown: !b.hidden, text: b.textContent, right: r.right > innerWidth * 0.6, top: r.top < 80 }; });
