@@ -33,13 +33,13 @@ const FAKE_SDK = `(() => {
   const rec = (n) => (...a) => { cg.calls.push(a.length ? n + ':' + JSON.stringify(a[0]) : n); };
   window.CrazyGames = { SDK: {
     environment: 'crazygames',
-    init: () => new Promise((r) => { if (P.slow) cg.go = r; else setTimeout(r, 60); }), // slow: it starts when the test says so
+    init: () => (P.initFail ? Promise.reject({ code: 'other', message: 'Throw SDK Error' }) : new Promise((r) => { if (P.slow) cg.go = r; else setTimeout(r, 60); })), // slow: it starts when the test says so
     game: {
       gameplayStart: rec('gameplayStart'), gameplayStop: rec('gameplayStop'), loadingStart: rec('loadingStart'), loadingStop: rec('loadingStop'), happytime: rec('happytime'),
       get settings() { return cg.settings; },
       addSettingsChangeListener: (f) => { cg.listeners.settings = f; }, addJoinRoomListener: (f) => { cg.listeners.join = f; },
       updateRoom: rec('updateRoom'), leftRoom: rec('leftRoom'), reportGameCompletedPercentage: rec('completed'),
-      inviteLink: (p) => { cg.calls.push('inviteLink:' + JSON.stringify(p)); const l = 'https://www.crazygames.com/game/scorz?room=' + p.room; return P.asyncLink ? new Promise((r) => setTimeout(() => r(l), 50)) : l; }, // their docs show it both ways
+      inviteLink: (p) => { cg.calls.push('inviteLink:' + JSON.stringify(p)); const l = 'https://www.crazygames.com/game/scorz?roomName=' + (p.roomName || p.room); return P.asyncLink ? new Promise((r) => setTimeout(() => r(l), 50)) : l; }, // their docs show it both ways
       get inviteParams() { return cg.invite; }, get isInstantMultiplayer() { return cg.instant; },
       getInviteParam: (k) => (cg.invite && cg.invite[k]) || null,
       setGameContext: (o) => { cg.calls.push('setGameContext:' + JSON.stringify(o)); }, clearGameContext: rec('clearGameContext'),
@@ -58,6 +58,8 @@ const FAKE_SDK = `(() => {
       hasAdblock: async () => false,
     },
   } };
+  // their preview's "Throw SDK Error" switch: every SDK call throws (here even reading a property does)
+  if (P.throws) for (const m of ['game', 'user', 'data', 'ad']) window.CrazyGames.SDK[m] = new Proxy({}, { get: () => { throw { code: 'other', message: 'Throw SDK Error' }; } });
 })();`;
 
 (async () => {
@@ -164,9 +166,9 @@ const FAKE_SDK = `(() => {
   const c3 = await calls(A);
   const upd = c3.filter((c) => c.startsWith('updateRoom:')).map((c) => JSON.parse(c.slice(11)));
   check('online uses the CrazyGames name (and it cannot be changed)', nameBox.v === 'COOL KID77' && nameBox.ro, nameBox);
-  check('the room is shared with their page (room id, joinable, invite params)', upd.length && upd[upd.length - 1].roomId === code && upd[upd.length - 1].isJoinable === true && upd[upd.length - 1].inviteParams.room === code, upd.slice(-1));
-  check('the invite link is their link', link === 'https://www.crazygames.com/game/scorz?room=' + code, link);
-  check('their invite link is asked for as soon as the room exists, before COPY is pressed (their portal said "Not detected")', c3.some((c) => c === 'inviteLink:' + JSON.stringify({ room: code })), c3.filter((c) => /^inviteLink/.test(c)));
+  check('the room is shared with their page (room id, joinable, invite params)', upd.length && upd[upd.length - 1].roomId === code && upd[upd.length - 1].isJoinable === true && upd[upd.length - 1].inviteParams.roomName === code, upd.slice(-1));
+  check('the invite link is their link', link === 'https://www.crazygames.com/game/scorz?roomName=' + code, link);
+  check('their invite link is asked for as soon as the room exists, before COPY is pressed (their portal said "Not detected")', c3.some((c) => c === 'inviteLink:' + JSON.stringify({ roomName: code })), c3.filter((c) => /^inviteLink/.test(c)));
   const chat0 = await A.evaluate(() => ({ panel: !document.getElementById('on-chat').hidden, type: !document.querySelector('#on-chat .chat-type').hidden, note: document.querySelector('#on-chat .chat-guest').textContent }));
   check('quick chat only (typed chat needs our accounts, which are off here)', chat0.panel && !chat0.type && /TYPED CHAT IS OFF/.test(chat0.note), chat0);
   await A.evaluate(() => window.__cg.listeners.settings({ muteAudio: false, disableChat: true })); await sleep(200);
@@ -192,17 +194,24 @@ const FAKE_SDK = `(() => {
   check('on CrazyGames it removes the save from their Data module and clears it (Remove Item, Clear), then saves the fresh start there', rs.calls.includes('data.removeItem:scorz.save.v1') && rs.calls.includes('data.clear') && rs.inData === 500, rs.calls);
 
   // a friend arrives from their invite (the page opens with invite params) and joins straight away
-  const B = await mk({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, { invite: { room: code } });
+  const B = await mk({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, { invite: { roomName: code } });
   for (let i = 0; i < 30; i++) { if (await B.evaluate(() => !!(EGO.Net.room)).catch(() => false)) break; await sleep(250); }
   const bIn = await B.evaluate(() => ({ code: EGO.Net.room && EGO.Net.room.code, cur: EGO.UI.cur }));
-  check('opened from their invite: straight into the room', bIn.code === code && bIn.cur === 'online', bIn);
+  check('opened from their invite ({ roomName }, their key): straight into the room', bIn.code === code && bIn.cur === 'online', bIn);
   await B.screenshot({ path: __dirname + '/shots/cg3_room_phone.png' });
   // leaving tells their page; their JOIN button (the join listener) brings you back
   await B.click('#on-leave'); await sleep(400);
   const bLeft = (await calls(B)).includes('leftRoom');
   await B.evaluate((c) => window.__cg.listeners.join({ room: c }), code); await sleep(900);
   const bBack = await B.evaluate(() => EGO.Net.room && EGO.Net.room.code);
-  check('leaving the room tells their page, and their JOIN button brings you back', bLeft && bBack === code, { bLeft, bBack });
+  check('leaving the room tells their page, and their JOIN button brings you back (an old { room } link too)', bLeft && bBack === code, { bLeft, bBack });
+  await B.context().close();
+  // their preview's invite test sends { roomName: '123' }: not a room here, so it says the room is not available (their guideline)
+  const F = await mk({ viewport: { width: 1280, height: 720 } }, { invite: { roomName: '123' } });
+  for (let i = 0; i < 30; i++) { if (await F.evaluate(() => /NOT AVAILABLE/.test(document.getElementById('on-status').textContent)).catch(() => false)) break; await sleep(250); }
+  const fIn = await F.evaluate(() => ({ cur: EGO.UI.cur, room: !!EGO.Net.room, st: document.getElementById('on-status').textContent, gate: !!EGO.Game.gate }));
+  check('an invite to a room that is not there: the online screen says THE ROOM FROM YOUR INVITE IS NOT AVAILABLE', fIn.cur === 'online' && !fIn.room && /NOT AVAILABLE/.test(fIn.st) && !fIn.gate, fIn);
+  await F.context().close();
   // instant multiplayer: straight into a new room
   const D = await mk({ viewport: { width: 1280, height: 720 } }, { instant: true, asyncLink: true });
   for (let i = 0; i < 30; i++) { if (await D.evaluate(() => !!(EGO.Net.room)).catch(() => false)) break; await sleep(250); }
@@ -211,7 +220,8 @@ const FAKE_SDK = `(() => {
   // their invite link as a promise: COPY INVITE LINK still copies (or shows) the real link, never "[object Promise]"
   await D.click('#on-copy'); await sleep(400);
   const dCopy = await D.evaluate(() => ({ t: document.getElementById('on-wait').textContent, code: EGO.Net.room && EGO.Net.room.code }));
-  check('when their invite link comes as a promise, COPY INVITE LINK still gives the real link', !/object/i.test(dCopy.t) && (/COPIED/.test(dCopy.t) || dCopy.t.includes('scorz?room=' + dCopy.code)), dCopy);
+  check('when their invite link comes as a promise, COPY INVITE LINK still gives the real link', !/object/i.test(dCopy.t) && (/COPIED/.test(dCopy.t) || dCopy.t.includes('scorz?roomName=' + dCopy.code)), dCopy);
+  await D.context().close();
   // a CrazyGames build without a server hides online play
   const E = await mk({ viewport: { width: 1280, height: 720 } }, {}, CG_NOSERVER);
   const eOnline = await E.evaluate(() => document.getElementById('go-online').hidden);
@@ -240,6 +250,17 @@ const FAKE_SDK = `(() => {
   const s1 = await S.evaluate(() => ({ on: EGO.Portal.on, state: EGO.Game.state, name: EGO.Save.data.name, ro: document.getElementById('on-name').readOnly })), cs = await calls(S);
   check('a slow SDK: the game does not wait for it, then it joins in late and gameplay start is still reported', s0.on === false && s0.state === 'lobby' && s1.on && s1.state === 'match' && cs.includes('loadingStop') && cs.includes('gameplayStart') && s1.ro, { s0, s1, cs: cs.filter((c) => /^(loading|gameplay)/.test(c)) });
   await S.context().close();
+  // their preview's "Throw SDK Error": every SDK call throws, or the SDK never starts. The game still plays
+  for (const [name, pre] of [['every SDK call throws', { throws: true }], ['the SDK fails to start', { initFail: true }]]) {
+    const n0 = logs.length;
+    const T = await mk({ viewport: { width: 1280, height: 720 } }, pre);
+    await T.waitForFunction(() => window.EGO && EGO.Game.state === 'lobby', null, { timeout: 120000 });
+    await T.click('#go-quick'); await sleep(1500);
+    const t1 = await T.evaluate(() => { EGO.Game.stepManual(120); EGO.Game.manual = false; return { state: EGO.Game.state, t: EGO.Game.match && EGO.Game.match.time, save: (() => { try { EGO.Save.save(); return true; } catch (e) { return String(e); } })() }; });
+    const errs = logs.slice(n0);
+    check('Throw SDK Error (' + name + '): the game starts, a match plays, saving works, no page errors', t1.state === 'match' && t1.save === true && errs.length === 0, { t1, errs: errs.slice(0, 3) });
+    await T.context().close();
+  }
   await browser.close(); srv.kill(); jwksSrv.close();
   fs.rmSync(OUT, { recursive: true, force: true }); fs.rmSync(OUT2, { recursive: true, force: true });
   console.log(results.join('\n'));

@@ -166,7 +166,7 @@ const UI = {
             ${row(key('H'), 'Switch camera: third person (behind you) or first person (your eyes). The camera button on a phone')}
             ${row(key('B'), 'Emote wheel: wave, clap, robot, shush, flex, point up, salute, bow, air drums, think, facepalm, thumbs up. Pick with 1 to 9, 0, - and =. Not while you have the ball')}
             ${row(key('J') + key('N'), 'Someone invited you: J joins their room, N says no thanks')}
-            ${row(key('FULLSCREEN') + key('F11'), 'Fill the whole screen: the FULLSCREEN button at the top of the start screen or in the pause menu, or F11. ESC leaves it (P still pauses)')}
+            ${BUILD.portal === 'crazygames' ? row(key('F11'), 'Fill the whole screen: the fullscreen button on the game page, or F11. ESC leaves it (P still pauses)') : row(key('FULLSCREEN') + key('F11'), 'Fill the whole screen: the FULLSCREEN button at the top of the start screen or in the pause menu, or F11. ESC leaves it (P still pauses)')}
             ${row(key('L'), 'Shift lock: your player always faces where you look, so A and D step sideways with the ball in front. The camera sits over your shoulder')}
           </div></section>
           <section class="panel"><h3>CONTROLLER</h3><div class="ctrl">

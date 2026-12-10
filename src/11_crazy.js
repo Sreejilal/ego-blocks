@@ -72,12 +72,15 @@ const Portal = {
     if (this.user) this.useName();
     const nameIn = $('on-name'); if (nameIn) nameIn.readOnly = true; // their rule: no typed names, guests keep the PLAYER name until they sign in
     const inv = this.try(() => this.sdk.game.inviteParams);
-    if (inv && inv.room && BUILD.server) this.joinFrom(inv);
+    if (this.roomOf(inv) && BUILD.server) this.joinFrom(inv);
     else if (this.try(() => this.sdk.game.isInstantMultiplayer) && BUILD.server) { Net.open(); Net.connect(() => Net.send({ t: 'create' })); }
   },
+  /** the room code in invite params. Their docs and their preview's invite test use roomName; links made before
+      Dec 2026 say room, so both work (and roomId, which their room data uses) */
+  roomOf(p) { return p ? String(p.roomName || p.room || p.roomId || '').trim() : ''; },
   /** opened from a friend's invite or their play-together button: no first-match onboarding, straight to the room
       (CrazyGames multiplayer: "avoid onboarding scenes for players joining like this") */
-  party() { if (!this.on || !BUILD.server) return false; const inv = this.try(() => this.sdk.game.inviteParams); return !!((inv && inv.room) || this.try(() => this.sdk.game.isInstantMultiplayer)); },
+  party() { if (!this.on || !BUILD.server) return false; const inv = this.try(() => this.sdk.game.inviteParams); return !!(this.roomOf(inv) || this.try(() => this.sdk.game.isInstantMultiplayer)); },
   /** the CrazyGames app can play a downloaded game with no internet: online play is hidden then */
   offline() { return this.on && !!(this.try(() => this.sdk.isOfflineMode) || this.try(() => this.sdk.game.isOfflineMode) || this.try(() => this.sdk.user.isOfflineMode)); },
   try(fn) { try { return fn(); } catch (e) { return undefined; } },
@@ -206,7 +209,7 @@ const Portal = {
   room(R) {
     if (!this.on) return;
     this.try(() => {
-      if (R) { this.inRoom = true; this.sdk.game.updateRoom({ roomId: R.code, isJoinable: R.players.length < (R.size - 1) * 2, inviteParams: { room: R.code } }); this.inviteLink(R.code); }
+      if (R) { this.inRoom = true; this.sdk.game.updateRoom({ roomId: R.code, isJoinable: R.players.length < (R.size - 1) * 2, inviteParams: { roomName: R.code } }); this.inviteLink(R.code); }
       else if (this.inRoom) { this.inRoom = false; this.sdk.game.leftRoom(); }
     });
   },
@@ -218,16 +221,24 @@ const Portal = {
   inviteLink(code) {
     if (!code) return '';
     if (this.links[code]) return this.links[code];
-    const r = this.try(() => this.sdk.game.inviteLink({ room: code }));
+    const r = this.try(() => this.sdk.game.inviteLink({ roomName: code }));
     if (r && typeof r.then === 'function') return r.then((s) => (typeof s === 'string' && s ? (this.links[code] = s) : ''), () => '');
     if (typeof r === 'string' && r) this.links[code] = r;
     return r || '';
   },
-  /** a friend pressed JOIN on their page */
+  /** a friend pressed JOIN on their page, or the game opened from an invite. A room that is gone or full says so on the
+      online screen (their multiplayer guideline: "show a popup that the room is not available"); the server answers
+      NO ROOM WITH THAT CODE or THAT ROOM IS FULL for real codes */
   joinFrom(p) {
-    const code = p && String(p.room || '').toUpperCase();
+    const code = this.roomOf(p).toUpperCase();
     if (!code || !BUILD.server || (Net.room && Net.room.code === code)) return;
     if (Game.state !== 'lobby') Game.toLobby();
-    Net.open(); $('on-code').value = code; Net.join(code);
+    Net.open();
+    if (!/^[A-Z0-9]{4}$/.test(code)) { // not one of our codes: CONNECTING / CONNECTED would cover the note, so it comes back once connected
+      const say = () => Net.setStatus('THE ROOM FROM YOUR INVITE IS NOT AVAILABLE. MAKE A ROOM OR PLAY A RANDOM MATCH');
+      say(); Net.connect(() => { Net.askWho(); say(); });
+      return;
+    }
+    $('on-code').value = code; Net.join(code);
   },
 };
