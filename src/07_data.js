@@ -1441,11 +1441,16 @@ function matchSides(homeId, awayId) {
     each team: ultra defensive (two defenders) or ultra attacking (two strikers). FW is the second striker */
 /** the tutorial: one thing at a time, each done when you do it. k: keyboard and mouse, pad: controller, touch: phone */
 /** the first thing a new player does (they land in it on their first visit, CrazyGames onboarding): only the core, with
-    pictures of the keys (TutHud). Sprint, feint, tackles and abilities are taught by tips in the first matches (MatchTips) */
+    pictures of the keys (TutHud). Sprint, feint and abilities are taught by tips in the first matches (MatchTips).
+    Dec 2026 (owner: "the start should have 2 players and teach about the pass and then the you control mechanic", "when
+    you lose the ball you should be able to get it"): just you and a teammate at first; your pass makes you the one who
+    gets it (PASS AND SWITCH) and back; then the defender shows up with the ball and you win it back with a tackle */
 const TUT_STEPS = [
   { id: 'move', title: 'MOVE', k: 'RUN TO THE GOLD SQUARE', pad: 'LEFT STICK: RUN TO THE GOLD SQUARE', touch: 'LEFT THUMB: RUN TO THE GOLD SQUARE' },
   { id: 'ball', title: 'GET THE BALL', k: 'RUN INTO THE BALL', pad: 'RUN INTO THE BALL', touch: 'RUN INTO THE BALL' },
   { id: 'pass', title: 'PASS', k: 'RIGHT CLICK PASSES TO YOUR TEAMMATE', pad: 'LT PASSES TO YOUR TEAMMATE', touch: 'TAP PASS' },
+  { id: 'switch', title: 'NOW YOU ARE HIM', k: 'YOU PLAY WHOEVER GETS YOUR PASS. PASS IT BACK', pad: 'YOU PLAY WHOEVER GETS YOUR PASS. LT TO PASS IT BACK', touch: 'YOU PLAY WHOEVER GETS YOUR PASS. TAP PASS TO GIVE IT BACK' },
+  { id: 'tackle', title: 'WIN IT BACK', k: 'THEY HAVE THE BALL. GET CLOSE AND PRESS F TO SLIDE TACKLE', pad: 'THEY HAVE THE BALL. GET CLOSE AND PRESS X TO SLIDE TACKLE', touch: 'THEY HAVE THE BALL. GET CLOSE AND TAP TACKLE' },
   { id: 'shoot', title: 'SCORE!', k: 'AIM WITH THE MOUSE. HOLD LEFT CLICK, LET GO TO SHOOT', pad: 'AIM WITH THE RIGHT STICK. HOLD RT, LET GO', touch: 'DRAG TO AIM. HOLD SHOOT, LET GO' },
   { id: 'done', title: 'YOU ARE READY', k: 'NOW YOUR FIRST MATCH!', pad: 'NOW YOUR FIRST MATCH!', touch: 'NOW YOUR FIRST MATCH!' },
 ];

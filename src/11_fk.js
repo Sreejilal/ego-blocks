@@ -176,13 +176,14 @@ const TutHud = {
     let html = '';
     if (how === 'k') {
       if (id === 'move' || id === 'ball') html = `<span class="kcross">${cap('KeyW')}<span>${cap('KeyA')}${cap('KeyS')}${cap('KeyD')}</span></span>`;
-      else if (id === 'pass') html = mouse('r') + '<span class="kl">PASS</span>';
+      else if (id === 'pass' || id === 'switch') html = mouse('r') + '<span class="kl">PASS</span>';
+      else if (id === 'tackle') html = cap('KeyF') + '<span class="kl">SLIDE TACKLE</span>';
       else if (id === 'shoot') html = mouse('l') + '<span class="kl">HOLD · LET GO</span>';
     } else if (how === 'pad') {
-      html = { move: pad('L STICK'), ball: pad('L STICK'), pass: pad('LT'), shoot: pad('R STICK') + pad('RT') }[id] || '';
+      html = { move: pad('L STICK'), ball: pad('L STICK'), pass: pad('LT'), switch: pad('LT'), tackle: pad('X'), shoot: pad('R STICK') + pad('RT') }[id] || '';
     }
     el.innerHTML = html; el.hidden = !html;
-    KeyPics.glow(how === 'touch' ? { pass: 'pass', shoot: 'shoot' }[id] : null); // phones: the button to press glows
+    KeyPics.glow(how === 'touch' ? { pass: 'pass', switch: 'pass', tackle: 'dt', shoot: 'shoot' }[id] : null); // phones: the button to press glows
   },
   /** the keys light up while you hold them */
   lightKeys(how) { if (how === 'k') KeyPics.light($('tut-keys')); },

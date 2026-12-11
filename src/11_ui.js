@@ -1023,6 +1023,7 @@ const UI = {
     for (const it of m.items) { g.fillStyle = '#ffcb3d'; g.fillRect(X(it.x) - 2, Z(it.z) - 2, 4, 4); }
     if (m.hill) { const H = m.hill; g.strokeStyle = H.holder >= 0 ? TEAM[H.holder].hex : '#f5efe0'; g.lineWidth = 2; g.beginPath(); g.ellipse(X(H.x), Z(H.z), H.r * kx, H.r * kz, 0, 0, TAU); g.stroke(); }
     for (const p of m.players) {
+      if (p.tutAway) continue; // the tutorial's defender before he comes on
       const x = X(p.pos.x), z = Z(p.pos.z);
       g.fillStyle = '#090b16'; g.fillRect(x - 3.5, z - 3.5, 7, 7);
       g.fillStyle = p.isGK ? TEAM[p.team].keeper.shirt : TEAM[p.team].hex; g.fillRect(x - 2.5, z - 2.5, 5, 5);

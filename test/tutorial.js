@@ -1,5 +1,6 @@
 // The tutorial (Nov 2026, CrazyGames onboarding): a brand-new player lands straight in it behind CLICK TO PLAY. Only the
-// core in 5 steps (move, get the ball, pass, score, done) with pictures of the keys that light up while held (Z Q S D on a
+// core in 7 steps (move, get the ball, pass, pass and switch, win it back, score, done; Dec 2026: just you and a teammate
+// at first, your pass makes you the one who gets it, then a defender comes on with the ball) with pictures of the keys that light up while held (Z Q S D on a
 // French keyboard), SKIP (the button, ENTER or the pause menu) goes straight into a quick match. Also NEW? PLAY THE
 // TUTORIAL on the start screen and on How to Play. The end gives a first-time bonus and a button into a quick match.
 // Played here with real keys and mouse buttons. The box fits on phones and the button to press glows.
@@ -43,29 +44,55 @@ const URL = require('url').pathToFileURL(path.join(__dirname, '..', 'docs', 'ind
   await A.evaluate(() => { EGO.Save.data.settings.cutins = false; });
   await A.click('#go-tut');
   const s1 = await A.evaluate(() => { EGO.Game.stepManual(3, true); return { mode: EGO.Game.match.mode, box: !document.getElementById('tutbox').hidden, n: document.getElementById('tut-n').textContent, title: document.getElementById('tut-title').textContent, text: document.getElementById('tut-text').textContent, mark: EGO.TutHud.mark && EGO.TutHud.mark.visible, clock: document.getElementById('clock').textContent, keys: [...document.querySelectorAll('#tut-keys .kc')].map((k) => k.textContent).join(''), skip: !document.getElementById('tut-skip').hidden }; });
-  check('step 1 of 5: MOVE, a short line, pictures of W A S D and a gold square', s1.mode === 'tutorial' && s1.box && /STEP 1 OF 5/.test(s1.n) && s1.title === 'MOVE' && s1.text === 'RUN TO THE GOLD SQUARE' && s1.keys === 'WASD' && s1.mark && s1.clock === '1/5', s1);
+  check('step 1 of 7: MOVE, a short line, pictures of W A S D and a gold square', s1.mode === 'tutorial' && s1.box && /STEP 1 OF 7/.test(s1.n) && s1.title === 'MOVE' && s1.text === 'RUN TO THE GOLD SQUARE' && s1.keys === 'WASD' && s1.mark && s1.clock === '1/7', s1);
   check('there is a SKIP button', s1.skip, s1);
   const lit = await A.evaluate(() => { EGO.Input.down.add('KeyW'); EGO.Game.stepManual(1, true); const on = document.querySelector('#tut-keys .kc[data-code="KeyW"]').classList.contains('on'); EGO.Input.down.delete('KeyW'); EGO.Game.stepManual(1, true); return { on, off: !document.querySelector('#tut-keys .kc[data-code="KeyW"]').classList.contains('on') }; });
   check('the W key lights up while you hold it', lit.on && lit.off, lit);
   await A.screenshot({ path: __dirname + '/shots/tut1_move.png', timeout: 120000 });
   // play it through with real inputs
   const run = await A.evaluate(() => {
-    const m = EGO.Game.match, h = m.human, T = m.tut, I = EGO.Input, C = EGO.Cam;
-    const face = (x, z) => { C.yaw = Math.atan2(x - h.pos.x, z - h.pos.z); C.snapYaw = null; };
+    const m = EGO.Game.match, h0 = m.human, d = m.teams[1][0], T = m.tut, I = EGO.Input, C = EGO.Cam;
+    const face = (x, z) => { const h = m.human; C.yaw = Math.atan2(x - h.pos.x, z - h.pos.z); C.snapYaw = null; }; // (m.human changes when you switch)
     const until = (fn, max = 300) => { const s = T.step; for (let i = 0; i < max && T.step === s && m.phase !== 'end'; i++) fn(i); return T.step !== s; };
-    const ok = {}, pics = {};
+    const title = () => (EGO.Game.stepManual(1, true), document.getElementById('tut-title').textContent);
+    const ok = {}, pics = {}, seen = {};
+    seen.start = { away: d.tutAway === true, hidden: !d.P.root.visible && !d.blob.visible, onPitch: m.players.filter((p) => p.P.root.visible).length };
     ok.move = until(() => { face(T.mark.x, T.mark.z); I.down.add('KeyW'); EGO.Game.stepManual(4, false); }); I.down.delete('KeyW');
     ok.ball = until(() => { face(m.ball.pos.x, m.ball.pos.z); I.down.add('KeyW'); EGO.Game.stepManual(3, false); }); I.down.delete('KeyW');
     EGO.Game.stepManual(1, true); pics.pass = document.querySelector('#tut-keys .mouse.r') ? 'right mouse' : document.getElementById('tut-keys').innerHTML;
-    ok.pass = until(() => { I.edges.add('Mouse2'); I.mouseR = true; EGO.Game.stepManual(1, false); I.mouseR = false; I.up.add('Mouse2'); EGO.Game.stepManual(6, false); }, 40);
+    const pass = () => until(() => { I.edges.add('Mouse2'); I.mouseR = true; EGO.Game.stepManual(1, false); I.mouseR = false; I.up.add('Mouse2'); EGO.Game.stepManual(6, false); }, 60);
+    ok.pass = pass();
+    seen.pass = { you: m.human !== h0 && m.human.team === 0, ball: m.ball.owner === m.human, title: title() };
+    pics.switch = document.querySelector('#tut-keys .mouse.r') ? 'right mouse' : document.getElementById('tut-keys').innerHTML;
+    let back = null;
+    ok.switch = until(() => { if (!back) { I.edges.add('Mouse2'); I.mouseR = true; EGO.Game.stepManual(1, false); I.mouseR = false; I.up.add('Mouse2'); } EGO.Game.stepManual(6, false); if (!back && m.human === h0 && m.ball.owner === h0) back = { you: true, ball: true, at: T.t }; }, 80);
+    seen.back = Object.assign({ you: false, ball: false }, back, { title: title() });
+    seen.tackle = { shown: d.P.root.visible && !d.tutAway, his: m.ball.owner === d, keys: [...document.querySelectorAll('#tut-keys .kc')].map((k) => k.textContent).join('') };
+    let tackles = 0;
+    ok.tackle = until(() => {
+      const h = m.human, b = m.ball, tgt = b.owner ? b.owner.pos : b.pos;
+      face(tgt.x, tgt.z); I.down.add('KeyW');
+      if (b.owner === d && Math.hypot(d.pos.x - h.pos.x, d.pos.z - h.pos.z) < 2.4 && h.tackleCd <= 0) { I.edges.add('KeyF'); tackles++; }
+      EGO.Game.stepManual(2, false);
+    }, 900); I.down.delete('KeyW');
+    seen.won = { tackles, title: title() };
+    // a lost ball comes back: your teammate takes it in the SCORE! step, and a moment later it is yours again
+    const mate = m.teams[0].find((p) => p !== m.human);
+    m.possess(mate, true); EGO.Game.stepManual(70, false);
+    seen.lost = { back: m.ball.owner === m.human, note: [...document.querySelectorAll('.toast, #toasts *')].some((e) => /COMES BACK TO YOU/.test(e.textContent)) };
     EGO.Game.stepManual(1, true); pics.shoot = document.querySelector('#tut-keys .mouse.l') ? 'left mouse' : document.getElementById('tut-keys').innerHTML;
     ok.shoot = until(() => { face(0, m.oppGoalZ(0)); I.edges.add('Mouse0'); I.mouseL = true; EGO.Game.stepManual(24, false); I.mouseL = false; I.up.add('Mouse0'); EGO.Game.stepManual(90, false); }, 14);
-    const last = { title: (EGO.Game.stepManual(2, true), document.getElementById('tut-title').textContent) };
+    const last = { title: title() };
     for (let i = 0; i < 100 && EGO.Game.state === 'match'; i++) EGO.Game.stepManual(10, false);
-    return { ok, pics, last, state: EGO.Game.state, step: T.step };
+    return { ok, pics, seen, last, state: EGO.Game.state, step: T.step };
   });
   check('every step can be done with real keys and mouse buttons (a missed shot comes back to you)', Object.values(run.ok).every(Boolean), run.ok);
-  check('PASS shows the right mouse button, SCORE the left one', run.pics.pass === 'right mouse' && run.pics.shoot === 'left mouse', run.pics);
+  check('at the start only you and your teammate are on the pitch (the defender is hidden and off the map)', run.seen.start.away && run.seen.start.hidden && run.seen.start.onPitch === 2, run.seen.start);
+  check('your pass makes you the teammate who got it: NOW YOU ARE HIM', run.seen.pass.you && run.seen.pass.ball && run.seen.pass.title === 'NOW YOU ARE HIM', run.seen.pass);
+  check('passing it back makes you your first player again, then WIN IT BACK', run.seen.back.you && run.seen.back.ball && run.seen.back.title === 'WIN IT BACK', run.seen.back);
+  check('WIN IT BACK: the defender comes on with the ball, the F key is pictured, and a slide tackle wins it', run.seen.tackle.shown && run.seen.tackle.his && run.seen.tackle.keys === 'F' && run.seen.won.tackles >= 1 && run.seen.won.title === 'SCORE!', { t: run.seen.tackle, w: run.seen.won });
+  check('a ball someone else takes comes back to you (THE BALL COMES BACK TO YOU)', run.seen.lost.back, run.seen.lost);
+  check('PASS shows the right mouse button, SCORE the left one', run.pics.pass === 'right mouse' && run.pics.switch === 'right mouse' && run.pics.shoot === 'left mouse', run.pics);
   check('the last step says YOU ARE READY', run.last.title === 'YOU ARE READY', run.last);
   const end = await A.evaluate(() => ({ state: EGO.Game.state, title: document.getElementById('r-title').textContent, earn: document.getElementById('r-earn').textContent, again: document.getElementById('r-again').textContent, em: EGO.Save.data.emeralds, done: EGO.Save.data.tutorial, played: EGO.Save.data.stats.played }));
   check('the end: TUTORIAL DONE, +100 first time, it does not count as a match', end.state === 'results' && end.title === 'TUTORIAL DONE' && /\+100/.test(end.earn) && end.em === 600 && end.done && end.played === 0, end);

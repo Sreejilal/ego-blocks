@@ -6321,11 +6321,16 @@ function matchSides(homeId, awayId) {
     each team: ultra defensive (two defenders) or ultra attacking (two strikers). FW is the second striker */
 /** the tutorial: one thing at a time, each done when you do it. k: keyboard and mouse, pad: controller, touch: phone */
 /** the first thing a new player does (they land in it on their first visit, CrazyGames onboarding): only the core, with
-    pictures of the keys (TutHud). Sprint, feint, tackles and abilities are taught by tips in the first matches (MatchTips) */
+    pictures of the keys (TutHud). Sprint, feint and abilities are taught by tips in the first matches (MatchTips).
+    Dec 2026 (owner: "the start should have 2 players and teach about the pass and then the you control mechanic", "when
+    you lose the ball you should be able to get it"): just you and a teammate at first; your pass makes you the one who
+    gets it (PASS AND SWITCH) and back; then the defender shows up with the ball and you win it back with a tackle */
 const TUT_STEPS = [
   { id: 'move', title: 'MOVE', k: 'RUN TO THE GOLD SQUARE', pad: 'LEFT STICK: RUN TO THE GOLD SQUARE', touch: 'LEFT THUMB: RUN TO THE GOLD SQUARE' },
   { id: 'ball', title: 'GET THE BALL', k: 'RUN INTO THE BALL', pad: 'RUN INTO THE BALL', touch: 'RUN INTO THE BALL' },
   { id: 'pass', title: 'PASS', k: 'RIGHT CLICK PASSES TO YOUR TEAMMATE', pad: 'LT PASSES TO YOUR TEAMMATE', touch: 'TAP PASS' },
+  { id: 'switch', title: 'NOW YOU ARE HIM', k: 'YOU PLAY WHOEVER GETS YOUR PASS. PASS IT BACK', pad: 'YOU PLAY WHOEVER GETS YOUR PASS. LT TO PASS IT BACK', touch: 'YOU PLAY WHOEVER GETS YOUR PASS. TAP PASS TO GIVE IT BACK' },
+  { id: 'tackle', title: 'WIN IT BACK', k: 'THEY HAVE THE BALL. GET CLOSE AND PRESS F TO SLIDE TACKLE', pad: 'THEY HAVE THE BALL. GET CLOSE AND PRESS X TO SLIDE TACKLE', touch: 'THEY HAVE THE BALL. GET CLOSE AND TAP TACKLE' },
   { id: 'shoot', title: 'SCORE!', k: 'AIM WITH THE MOUSE. HOLD LEFT CLICK, LET GO TO SHOOT', pad: 'AIM WITH THE RIGHT STICK. HOLD RT, LET GO', touch: 'DRAG TO AIM. HOLD SHOOT, LET GO' },
   { id: 'done', title: 'YOU ARE READY', k: 'NOW YOUR FIRST MATCH!', pad: 'NOW YOUR FIRST MATCH!', touch: 'NOW YOUR FIRST MATCH!' },
 ];
@@ -7891,7 +7896,7 @@ class Match {
         Sfx.kick(0.3);
       }
       for (const o of this.opponents(p)) {
-        if (o.state === 'down' || this.safeGK(o)) continue; // nobody takes the keeper's ball
+        if (o.state === 'down' || this.safeGK(o) || o.tutAway) continue; // nobody takes the keeper's ball
         if (Math.hypot(o.pos.x - hx, o.pos.z - hz) > R + P_R * 0.5 || Math.abs(o.pos.y - p.pos.y) > 1.3) continue;
         S.hit = true;
         if (o === b.owner) {
@@ -8197,26 +8202,57 @@ class Match {
   }
   /* ---------- the tutorial: one step at a time on a quiet pitch ---------- */
   startTutorial() {
-    this.tut = { step: -1, t: 0, t0: 0, yaw0: null, turned: 0, sprintT: 0, mark: null, goals0: 0, backT: 0 };
+    this.tut = { step: -1, t: 0, t0: 0, yaw0: null, turned: 0, sprintT: 0, mark: null, goals0: 0, backT: 0, lostT: 0, looseT: 0 };
     for (const p of this.players) { if (!p.isHuman) p.wall = true; p.setState('free'); } // the others only do what the tutorial tells them
     const h = this.human, mate = this.teams[0].find((p) => p !== h), d = this.teams[1][0], s = this.dir(h.team);
     h.pos.set(0, 0, -12 * s); h.yaw = s > 0 ? 0 : Math.PI;
-    mate.pos.set(10, 0, -4 * s); d.pos.set(-14, 0, 14 * s);
+    mate.pos.set(10, 0, -4 * s);
+    this.tutAway(d, true); // only you and your teammate at first: the defender comes on later with the ball (WIN IT BACK)
     this.ball.reset(-F.W + 1.5, -F.L + 3); // out of the way until you need it
     this.phase = 'play'; this.phaseT = 0;
     this.tutStep(0);
   }
+  /** the tutorial's defender off the pitch and out of sight (no model, no shadow, not on the map, never touches the
+      ball: canPick, ballContacts), or back on */
+  tutAway(d, away) {
+    d.tutAway = away;
+    if (away) { d.pos.set(-F.W + 1.5, 0, this.ownGoalZ(this.human.team) * 0.5); d.vel.set(0, 0, 0); }
+    if (d.P) d.P.root.visible = !away;
+    if (d.blob) d.blob.visible = !away;
+  }
+  /** WIN IT BACK: the defender comes on with the ball 9 blocks in front of you and walks slowly at your goal */
+  tutDefender() {
+    const h = this.human, d = this.teams[1][0], b = this.ball;
+    const x = clamp(h.pos.x + Math.sin(h.yaw) * 9 + 2, -F.W + 4, F.W - 4), z = clamp(h.pos.z + Math.cos(h.yaw) * 9, -F.L + 12, F.L - 12);
+    d.setState('free'); d.pos.set(x, 0, z); d.vel.set(0, 0, 0); d.pickBlock = 0;
+    d.yaw = Math.atan2(h.pos.x - x, h.pos.z - z);
+    d.speedMul = 0.32; // slow, so a new player can catch him
+    b.reset(x, z); this.possess(d, true);
+  }
+  /** your pass reached a teammate: you play them now (PASS AND SWITCH). The player you were stands and waits */
+  tutSwitch(p) {
+    const old = this.human;
+    this.switchTo(p);
+    old.wall = true; old.mx = old.mz = 0; old.vel.set(0, 0, 0);
+    p.wall = false;
+  }
   tutStep(i) {
     const T = this.tut, h = this.human, b = this.ball, s = this.dir(h.team), gz = this.oppGoalZ(h.team);
     const mate = this.teams[0].find((p) => p !== h), d = this.teams[1][0];
-    T.step = i; T.t = 0; T.t0 = this.time; T.backT = 0;
+    T.step = i; T.t = 0; T.t0 = this.time; T.backT = 0; T.lostT = 0; T.looseT = 0; T.doneAt = 0;
     const id = TUT_STEPS[i].id, ahead = (k) => ({ x: clamp(h.pos.x + Math.sin(h.yaw) * k, -F.W + 3, F.W - 3), z: clamp(h.pos.z + Math.cos(h.yaw) * k, -F.L + 4, F.L - 4) });
     const give = () => { if (b.owner !== h) { b.reset(h.pos.x, h.pos.z); this.possess(h, true); } };
     if (id === 'move') T.mark = ahead(12);
     else T.mark = null;
     if (id === 'ball') { const q = ahead(5); b.reset(q.x, q.z); }
     if (id === 'pass') { give(); mate.pos.set(clamp(h.pos.x + 9, -F.W + 3, F.W - 3), 0, clamp(h.pos.z + 5 * s, -F.L + 4, F.L - 4)); mate.vel.set(0, 0, 0); }
-    if (id === 'shoot') { h.pos.set(0, 0, gz - s * 15); h.yaw = s > 0 ? 0 : Math.PI; b.reset(0, gz - s * 14.4); this.possess(h, true); T.goals0 = this.score[h.team]; Hud.freeKick(h.yaw, 15); d.pos.set(-F.W + 3, 0, 0); }
+    if (id === 'switch') { give(); if (dist2D(mate.pos, h.pos) > 16) mate.pos.set(clamp(h.pos.x - 8, -F.W + 3, F.W - 3), 0, clamp(h.pos.z + 4 * s, -F.L + 4, F.L - 4)); } // the one you were waits close enough for the ball back
+    if (id === 'tackle') { this.tutAway(d, false); this.tutDefender(); this.toast('THEY HAVE THE BALL!', 'bad', h); }
+    if (id === 'shoot') {
+      h.pos.set(0, 0, gz - s * 15); h.yaw = s > 0 ? 0 : Math.PI; b.reset(0, gz - s * 14.4); this.possess(h, true); T.goals0 = this.score[h.team]; Hud.freeKick(h.yaw, 15);
+      d.setState('free'); d.pos.set(-F.W + 3, 0, 0); d.vel.set(0, 0, 0); d.speedMul = 1; d.mx = d.mz = 0;
+      mate.pos.set(F.W - 4, 0, gz - s * 22); mate.vel.set(0, 0, 0); // both out of the way of your shot
+    }
     if (i > 0) Sfx.coin();
   }
   updateTutorial(dt) {
@@ -8224,18 +8260,39 @@ class Match {
     if (!T || !h || this.phase === 'end') return;
     T.t += dt;
     const d = this.teams[1][0], id = TUT_STEPS[T.step].id;
+    const lp = this.lastPass, passed = !!(lp && lp.from === h && b.owner && lp.to === b.owner && lp.t >= T.t0);
     let done = false;
     switch (id) {
       case 'move': done = Math.hypot(h.pos.x - T.mark.x, h.pos.z - T.mark.z) < 2; break;
       case 'ball': done = b.owner === h; break;
-      case 'pass': done = !!(b.kick && b.kick.by === h && b.kick.type === 'pass') || !!(this.lastPass && this.lastPass.from === h && this.lastPass.t >= T.t0); break;
-      case 'shoot':
-        done = this.score[h.team] > T.goals0;
-        if (!done && T.t > 3 && b.owner !== h && !b.owner && b.vel.lengthSq() < 0.5) { b.reset(h.pos.x, h.pos.z); this.possess(h, true); } // a miss: the ball comes back to you
+      case 'pass': case 'switch': // your pass got there: now you play the one who has it
+        if (passed && b.owner.team === h.team && !b.owner.isHuman) { this.tutSwitch(b.owner); if (id === 'pass') done = true; else T.doneAt = T.t + 1.2; } // back as yourself: a moment with the ball before the defender comes on
+        if (T.doneAt && T.t >= T.doneAt) done = true;
         break;
+      case 'tackle':
+        done = !!(b.owner && b.owner.team === h.team);
+        if (b.owner === d) { // he walks slowly at your goal. Past you and far away, or close to your goal: back in front of you
+          const ownZ = this.ownGoalZ(h.team);
+          if (Math.abs(d.pos.z - ownZ) < 10 || dist2D(d.pos, h.pos) > 20) this.tutDefender();
+          const vx = clamp(-d.pos.x * 0.05, -0.4, 0.4), vz = Math.sign(ownZ - d.pos.z) || 1, l = Math.hypot(vx, vz);
+          d.mx = vx / l; d.mz = vz / l;
+        } else { d.mx = d.mz = 0; }
+        break;
+      case 'shoot': done = this.score[h.team] > T.goals0; break;
       case 'done': if (T.t > 3) this.endTutorial(); break;
     }
-    if (done) { d.speedMul = 1; this.tutStep(T.step + 1); }
+    if (done) { d.speedMul = 1; d.mx = d.mz = 0; this.tutStep(T.step + 1); return; }
+    // the ball never gets stuck (owner, Dec 2026: "when you lose the ball you should be able to get it"): anyone else holding
+    // it (not the defender in WIN IT BACK) or it lying still for 2.5 s, and it comes back to you
+    if (id === 'move' || id === 'ball' || id === 'done') return;
+    T.lostT = b.owner && b.owner !== h && id !== 'tackle' ? T.lostT + dt : 0;
+    T.looseT = !b.owner && b.vel.lengthSq() < 0.5 ? T.looseT + dt : 0;
+    if (T.lostT > 0.8 || T.looseT > 2.5) {
+      T.lostT = T.looseT = 0;
+      if (b.owner) b.owner.setState('free');
+      b.reset(h.pos.x, h.pos.z); this.possess(h, true);
+      this.toast('THE BALL COMES BACK TO YOU', 'good', h);
+    }
   }
   endTutorial() {
     const h = this.human;
@@ -8964,7 +9021,7 @@ class Match {
     const ps = this.players;
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
       const a = ps[i], b = ps[j];
-      if (Math.abs(a.pos.y - b.pos.y) > 1.6) continue;
+      if (Math.abs(a.pos.y - b.pos.y) > 1.6 || a.tutAway || b.tutAway) continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz, R = P_R * 2;
       if (d2 >= R * R || d2 < 1e-6) continue;
       const d = Math.sqrt(d2), push = (R - d) / 2, nx = dx / d, nz = dz / d;
@@ -8973,7 +9030,7 @@ class Match {
       b.pos.x += nx * push * 2 * wb / ws; b.pos.z += nz * push * 2 * wb / ws;
     }
   }
-  canPick(p) { return p.pickBlock <= 0 && (p.state === 'free' || p.state === 'dash' || (p.state === 'dive' && p.isGK)); }
+  canPick(p) { return !p.tutAway && p.pickBlock <= 0 && (p.state === 'free' || p.state === 'dash' || (p.state === 'dive' && p.isGK)); }
   ballContacts() {
     const b = this.ball;
     if (b.owner) return;
@@ -8995,7 +9052,7 @@ class Match {
     }
     if (best) { this.possess(best); return; }
     for (const p of this.players) {
-      if (p === b.ignore || (pierce && !p.isGK && p !== b.kick.to)) continue;
+      if (p === b.ignore || p.tutAway || (pierce && !p.isGK && p !== b.kick.to)) continue; // (the tutorial's defender before he comes on)
       const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, hd = Math.hypot(dx, dz), relY = b.pos.y - p.pos.y;
       const R = P_R + BALL_R;
       const top = p.wall || p.inWall || p.isGK ? P_H : P_H + BALL_R; // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on) // the ball's edge, not its middle: a ball at head height hits the head (keepers have their own hands, keeperContact, and a free kick wall keeps the height free kicks were tuned on)
@@ -12793,13 +12850,14 @@ const TutHud = {
     let html = '';
     if (how === 'k') {
       if (id === 'move' || id === 'ball') html = `<span class="kcross">${cap('KeyW')}<span>${cap('KeyA')}${cap('KeyS')}${cap('KeyD')}</span></span>`;
-      else if (id === 'pass') html = mouse('r') + '<span class="kl">PASS</span>';
+      else if (id === 'pass' || id === 'switch') html = mouse('r') + '<span class="kl">PASS</span>';
+      else if (id === 'tackle') html = cap('KeyF') + '<span class="kl">SLIDE TACKLE</span>';
       else if (id === 'shoot') html = mouse('l') + '<span class="kl">HOLD · LET GO</span>';
     } else if (how === 'pad') {
-      html = { move: pad('L STICK'), ball: pad('L STICK'), pass: pad('LT'), shoot: pad('R STICK') + pad('RT') }[id] || '';
+      html = { move: pad('L STICK'), ball: pad('L STICK'), pass: pad('LT'), switch: pad('LT'), tackle: pad('X'), shoot: pad('R STICK') + pad('RT') }[id] || '';
     }
     el.innerHTML = html; el.hidden = !html;
-    KeyPics.glow(how === 'touch' ? { pass: 'pass', shoot: 'shoot' }[id] : null); // phones: the button to press glows
+    KeyPics.glow(how === 'touch' ? { pass: 'pass', switch: 'pass', tackle: 'dt', shoot: 'shoot' }[id] : null); // phones: the button to press glows
   },
   /** the keys light up while you hold them */
   lightKeys(how) { if (how === 'k') KeyPics.light($('tut-keys')); },
@@ -17154,6 +17212,7 @@ const UI = {
     for (const it of m.items) { g.fillStyle = '#ffcb3d'; g.fillRect(X(it.x) - 2, Z(it.z) - 2, 4, 4); }
     if (m.hill) { const H = m.hill; g.strokeStyle = H.holder >= 0 ? TEAM[H.holder].hex : '#f5efe0'; g.lineWidth = 2; g.beginPath(); g.ellipse(X(H.x), Z(H.z), H.r * kx, H.r * kz, 0, 0, TAU); g.stroke(); }
     for (const p of m.players) {
+      if (p.tutAway) continue; // the tutorial's defender before he comes on
       const x = X(p.pos.x), z = Z(p.pos.z);
       g.fillStyle = '#090b16'; g.fillRect(x - 3.5, z - 3.5, 7, 7);
       g.fillStyle = p.isGK ? TEAM[p.team].keeper.shirt : TEAM[p.team].hex; g.fillRect(x - 2.5, z - 2.5, 5, 5);
