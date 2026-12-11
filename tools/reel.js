@@ -17,7 +17,8 @@
  * Step 2 films each scene one frame at a time. While filming, the game's timers (setTimeout) and CSS animations
  * run on the game's clock, so the GOAL banner, the cut-ins and the Awakening flashback play at their real speed
  * (filming one frame takes a second or more, so on the real clock they would flash past in a frame or two).
- * Filming is slow, so each run stops after VIDEO_MINUTES (default 8) and the next run carries on.
+ * Filming is slow, so each run stops after VIDEO_MINUTES (default 8) and the next run carries on (frames wait in
+ * dist/videos/work-*; they are deleted once the video is saved).
  * The videos are for the submission form only. They are not part of the game and are not committed.
  */
 const path = require('path');
@@ -126,7 +127,7 @@ async function filmScene(browser, v, i, plan, cut, dir) {
   page.on('pageerror', (e) => console.log('  page error: ' + e.message));
   await prepare(page, { ...sc, v: plan.seed });
   await gameClock(page);
-  const cover = i === 0 ? 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, 'reel-' + v.name, 'cover.png')).toString('base64') : null;
+  const cover = i === 0 ? 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, 'work-' + v.name, 'cover.png')).toString('base64') : null;
   await page.evaluate(({ look, cover }) => {
     EGO.World.setLook(look);
     const fl = document.createElement('div'); fl.id = 'reel-flash';
@@ -165,7 +166,7 @@ async function filmScene(browser, v, i, plan, cut, dir) {
 }
 
 async function makeVideo(browser, key, plans, savePlans, ff) {
-  const v = VIDEOS[key], base = path.join(OUT, 'reel-' + v.name);
+  const v = VIDEOS[key], base = path.join(OUT, 'work-' + v.name);
   fs.mkdirSync(base, { recursive: true });
   const coverPng = path.join(base, 'cover.png');
   if (!fs.existsSync(coverPng)) { console.log(`  drawing the cover at ${v.w}x${v.h}`); await shootCover(browser, v.cover, coverPng, v.w, v.h); }
@@ -181,7 +182,7 @@ async function makeVideo(browser, key, plans, savePlans, ff) {
       const p = await planScene(browser, sc, plans[sc.id].seed + 1);
       if (!p) return false;
       plans[sc.id] = p; savePlans();
-      for (const k of Object.keys(VIDEOS)) for (const s of SCENES) fs.rmSync(path.join(OUT, 'reel-' + VIDEOS[k].name, s.id), { recursive: true, force: true });
+      for (const k of Object.keys(VIDEOS)) for (const s of SCENES) fs.rmSync(path.join(OUT, 'work-' + VIDEOS[k].name, s.id), { recursive: true, force: true });
       return makeVideo(browser, key, plans, savePlans, ff);
     }
   }
@@ -202,6 +203,7 @@ async function makeVideo(browser, key, plans, savePlans, ff) {
   if ((await closed) !== 0) throw new Error('ffmpeg could not make ' + file);
   const mb = fs.statSync(file).size / 1e6, secs = total / FPS;
   console.log(`saved dist/videos/${path.basename(file)} (${secs.toFixed(1)}s, ${mb.toFixed(1)} MB${mb > 50 ? ', OVER their 50 MB limit' : ''}${secs < 15 || secs > 20 ? ', NOT 15 to 20 seconds' : ''})`);
+  fs.rmSync(base, { recursive: true, force: true }); // the frames (a few hundred MB, and dist/ may sync to the cloud)
   return true;
 }
 
@@ -211,7 +213,7 @@ if (require.main === module) (async () => {
   if (!ff) { console.error('No ffmpeg found. Run npx playwright install, or set FFMPEG to an ffmpeg.exe.'); process.exit(1); }
   fs.mkdirSync(OUT, { recursive: true });
   const planFile = path.join(OUT, 'reel-plans.json');
-  if (flag('--fresh')) { fs.rmSync(planFile, { force: true }); for (const k of Object.keys(VIDEOS)) fs.rmSync(path.join(OUT, 'reel-' + VIDEOS[k].name), { recursive: true, force: true }); }
+  if (flag('--fresh')) { fs.rmSync(planFile, { force: true }); for (const k of Object.keys(VIDEOS)) fs.rmSync(path.join(OUT, 'work-' + VIDEOS[k].name), { recursive: true, force: true }); }
   const plans = fs.existsSync(planFile) ? JSON.parse(fs.readFileSync(planFile, 'utf8')) : {};
   const savePlans = () => fs.writeFileSync(planFile, JSON.stringify(plans, null, 2));
   const adPlans = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'ad', 'plans.json'), 'utf8')); } catch (e) { return {}; } })();
