@@ -206,6 +206,8 @@ img.px, canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 .sub-wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
 .sub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sub-head h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: .9; text-shadow: 4px 4px 0 var(--ink); }
+#scr-story .st-ev { scroll-margin-top: 96px; }
+#scr-story .sub-head { position: sticky; top: 0; z-index: 4; padding-block: 8px; background: #090b16; box-shadow: 0 -16px 0 #090b16; } /* STORY opens scrolled to your next event: on a short phone screen BACK used to be above the top edge */
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .tab { font-family: var(--font-display); font-size: 26px; padding: 6px 16px 9px; background: var(--slate); border: var(--px) solid var(--ink); color: var(--muted); cursor: pointer; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
 .tab[aria-selected="true"] { background: var(--text); color: var(--ink); }
@@ -1112,6 +1114,7 @@ body.rk-abil #touch [data-act="ab0"], body.rk-abil #touch [data-act="ab1"], body
 #touch .tb.tut-glow { background: var(--gold); animation: fsPulse .7s steps(2) infinite; }
 .tut-gate { position: absolute; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgba(9,11,22,.55); cursor: pointer; text-align: center; pointer-events: auto; }
 .tut-gate[hidden] { display: none; }
+.tut-gate > .label { color: var(--text); font-size: 13px; padding: 6px 12px; background: rgba(9,11,22,.78); } /* the first thing a new player reads: it was small light grey over the pitch */
 #hud:has(.tut-gate:not([hidden])) .tutbox { visibility: hidden; } /* the box shows once you click */
 .tg-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(64px, 12vw, 120px); line-height: .9; color: var(--text); text-shadow: 6px 6px 0 var(--ink); }
 .tg-title em { font-style: normal; color: #3d7dff; }
@@ -1477,6 +1480,7 @@ body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .fr-empty { margin: 4px 0; line-height: 1.5; }
 .fr-foot { display: grid; gap: 4px; border-top: 2px solid var(--slate-3); padding-top: 8px; }
 .fr-foot .label { font-size: 10px; }
+@media (min-width: 861px), (max-height: 520px) and (orientation: landscape) { body.fr-lobby:not(.fr-open) #scr-lobby { padding-right: calc(var(--safe-area-inset-right, env(safe-area-inset-right, 0px)) + 42px); } } /* the folded FRIENDS tab on the right edge used to cover the end of the rank card */
 @media (min-width: 1000px) and (min-height: 600px) { body.fr-lobby .fr-panel { max-height: calc(100% - 365px); min-height: 300px; } } /* stops above the rank card */
 @media (min-width: 1180px) { body.fr-open #scr-pause { padding-right: 330px; } body.fr-open.fr-online #scr-online { padding-right: 330px; } } /* the pause menu and the room screen move over to make room */
 @media (max-height: 500px) { .fr-panel { top: calc(8px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); max-height: calc(100% - 16px); padding: 10px; gap: 6px; } .fr-foot .label { display: none; } }

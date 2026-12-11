@@ -50,7 +50,7 @@ const Game = {
   onboard() {
     Save.data.onboarded = true; Save.save();
     this.startMatch('quick', { noIntro: true }); // straight in: no intro or position picker on the very first match
-    this.gate = true; // the match waits at kickoff until the click
+    this.gate = true; UI.lockHint(); // the match waits at kickoff until the click (and the controls line waits too)
     Touch.tipShown = false; // the phone tip shows the first time they reach the start screen instead
     $('tg-go').textContent = Touch.on ? 'TAP TO PLAY' : 'CLICK TO PLAY';
     const K = KeyPics, keys = $('tg-keys');
@@ -65,7 +65,7 @@ const Game = {
   gateGo() {
     this.gate = false;
     $('tut-gate').hidden = true;
-    Sfx.init(); Touch.autoFs(); Input.requestLock();
+    Sfx.init(); Touch.autoFs(); Input.requestLock(); UI.lockHint(); // the controls line shows now, with its full time
   },
   /** SKIP (the button, ENTER, or the pause menu): straight into a real match, no menus in between */
   skipTutorial() {

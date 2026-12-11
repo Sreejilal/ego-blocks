@@ -76,7 +76,7 @@ const pageFor = (code, extraHead) => `<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="SCORZ: voxel football in your browser, 3v3 up to 5v5. Pick a style, find your Flow, climb from Wood to Obsidian.">
+<meta name="description" content="SCORZ: voxel football in your browser, 1v1 up to 5v5. Pick a style, find your Flow, climb from Wood to Obsidian.">
 ${titleM[0]}${extraHead}
 ${fontTag}
 ${styleM[0]}

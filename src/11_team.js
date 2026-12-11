@@ -79,7 +79,7 @@ const TeamUI = {
     click('sq-auto', () => { const d = Save.data; d.autoSubs = d.autoSubs === false; Save.save(); this.render(); UI.toast(d.autoSubs ? 'AUTO SUBS ON: TIRED PLAYERS COME OFF BY THEMSELVES' : 'AUTO SUBS OFF: USE SUBS IN THE PAUSE MENU', 'gold'); });
     click('lr-spins', () => UI.show('spins'));
     window.addEventListener('resize', () => { if (UI.cur === 'team' && this.tab === 'squad') this.layoutPitch(); });
-    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('tv').hidden) this.closeTeam(); else if (e.code === 'Escape' && !$('pv').hidden) { $('pv').hidden = true; this.render(); } });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('tv').hidden) { e.preventDefault(); this.closeTeam(); } else if (e.code === 'Escape' && !$('pv').hidden) { e.preventDefault(); $('pv').hidden = true; this.render(); } }); // preventDefault: ESC closed a box, so the screen stays (UI's ESC checks it)
     document.querySelector('#scr-team .cl-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; Sfx.click(); this.setTab(b.dataset.tab); });
     // SQUAD: tap a spot, then one of your players; tap the grass for the TEAM VIEW
     const pick = (e) => {

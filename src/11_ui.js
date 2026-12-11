@@ -50,7 +50,7 @@ const UI = {
       </div>
       <div class="lobby-main">
         <h1 class="title"><span class="t1">SCOR<em class="t2">Z</em></span></h1>
-        <p class="tagline">Voxel football, 3v3 up to 5v5. Pick a style, find your Flow, climb from Wood to Obsidian.</p>
+        <p class="tagline">Voxel football, 1v1 up to 5v5. Pick a style, find your Flow, climb from Wood to Obsidian.</p>
         <nav class="menu" aria-label="Main menu">
           <button class="btn friends" id="go-online" type="button">PLAY ONLINE <span class="sub">RANDOM OR FRIENDS</span></button>
           <button class="btn blue play" id="go-quick" type="button">PLAY <span class="sub" id="quick-sub">QUICK MATCH &middot; 4V4</span></button>
@@ -777,6 +777,8 @@ const UI = {
       if (e.code === 'Escape' && !$('friend-card').hidden) { $('friend-card').hidden = true; return; }
       if (e.code === 'Escape' && !$('scr-daily').hidden) { $('scr-daily').hidden = true; return; }
       if (e.code === 'Escape' && (this.cur === 'spins' || this.cur === 'locker' || this.cur === 'howto' || this.cur === 'profile' || this.cur === 'pass' || this.cur === 'goals' || this.cur === 'online' || this.cur === 'ranks') && !this.spinning && !(e.target && e.target.tagName === 'INPUT')) this.show('lobby');
+      // STORY, MY CLUB and TRAINING too (BACK goes where you came from), but a box open on them (a picker, TEAM VIEW, VIEW PLAYER) closes first
+      else if (e.code === 'Escape' && !e.defaultPrevented && (this.cur === 'story' || this.cur === 'team' || this.cur === 'train') && !Movie.on && $('tv').hidden && ![...document.querySelectorAll('.overlay')].some((o) => !o.hidden && o.getClientRects().length) && !(e.target && e.target.tagName === 'INPUT')) $(this.cur === 'story' ? 'story-back' : this.cur === 'team' ? 'team-back' : 'train-back').click();
     });
   },
   show(name) {
@@ -984,7 +986,7 @@ const UI = {
       }
     }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').hidden = true; }
-    if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.lockHint(); }
+    if (this.hintT > 0 && !Game.gate && !Game.intro) { this.hintT -= dt; if (this.hintT <= 0) this.lockHint(); } // its seconds start when play does: not behind TAP TO PLAY or the intro
     this.drawMinimap(m);
     this.updateLabels(m, dt);
     Touch.update(m, dt);
@@ -994,7 +996,7 @@ const UI = {
   },
   lockHint() {
     const h = $('hint'); if (!h) return;
-    if (!Game.playing()) { h.hidden = true; return; }
+    if (!Game.playing() || Game.gate || Game.intro) { h.hidden = true; return; } // TAP TO PLAY and the intro have their own words
     let txt = '';
     const fk = Game.match && Game.match.human && Game.match.human.fkHold; // your free kick
     if (fk && this.hintT > 0 && !(Input.lockFailed || (!Input.locked && !Input.usingPad && !Touch.on))) txt = Touch.on && !Input.usingPad ? 'DRAG TO AIM · STICK CURVES · TYPE CHANGES THE KICK · HOLD SHOOT' : Input.usingPad ? 'RIGHT STICK AIMS · LEFT STICK CURVES · LT CHANGES THE KICK · HOLD RT' : 'MOUSE AIMS · A D CURVE · RMB CHANGES THE KICK · HOLD LMB'; // free kicks
@@ -1226,7 +1228,7 @@ const UI = {
       : `<span class="label">DAILY CHALLENGE · ${esc(D.name)} · ${D.done ? 'DONE' : D.prog + ' / ' + D.goal}</span>`;
     if (r.goalsDone && r.goalsDone.length) $('r-daily').innerHTML += r.goalsDone.map((t) => `<span class="label pl-tier">GOAL DONE: ${esc(t)}</span>`).join('');
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+    this.resultsOn(); // the music comes back on the results
   },
   /** CrazyGames only: after a match that paid emeralds, WATCH AN AD: x2 EMERALDS (a rewarded ad: you choose it, it pays
       when the ad has finished). Hidden while the end of match ad runs, where their ads are off, with an ad blocker (a
@@ -1248,7 +1250,7 @@ const UI = {
     o.busy = true; this.rewardOffer();
     Portal.rewarded(() => {
       o.busy = false; o.got = true;
-      Save.data.emeralds += o.em; Save.save();
+      Save.data.emeralds += o.em; Save.save(); this.setText('hud-em', String(Save.data.emeralds));
       const t = $('r-tot'); if (t) { t.textContent = '+' + o.em * 2; t.classList.add('ad-bump'); }
       Sfx.coin(); this.rewardOffer();
     }, (err) => {
@@ -1268,7 +1270,7 @@ const UI = {
     if (S) $('r-earn').insertAdjacentHTML('afterbegin', `<div class="st-res ${S.ok ? 'ok' : 'no'}"><b>${S.ok ? 'EVENT DONE' : 'NOT YET'}: ${esc(S.e.title)}</b><span>GOAL: ${Story.goalText(S.e.goal)}</span>${S.first ? S.got.map((t) => `<span class="st-got">${esc(t)}</span>`).join('') : S.ok ? '<span>YOU HAD THIS EVENT\'S REWARD ALREADY</span>' : '<span>TRY AGAIN. THE REWARD IS STILL WAITING</span>'}</div>`); // STORY: the training arc
     $('r-rank').hidden = true; $('r-xp').innerHTML = ''; $('r-pass').innerHTML = ''; $('r-daily').innerHTML = '';
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true);
+    this.resultsOn();
     if (o.got.length) Sfx.fanfare(2);
   },
   /** the tutorial is done: a first-time reward and a button straight into a quick match */
@@ -1280,7 +1282,7 @@ const UI = {
     $('r-earn').innerHTML = first ? `<div class="tot"><span>FIRST TIME BONUS</span><span>+${TUT_REWARD}</span></div>` : '<div class="idle-note"><span>YOU CAN PLAY IT AGAIN ANY TIME FROM HOW TO PLAY</span></div>';
     $('r-rank').hidden = true; $('r-xp').innerHTML = ''; $('r-pass').innerHTML = ''; $('r-daily').innerHTML = '';
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+    this.resultsOn(); // the music comes back on the results
   },
   /** free kick practice: your score, your best, what happened to each kick */
   showPractice(r) {
@@ -1292,8 +1294,10 @@ const UI = {
     $('r-earn').innerHTML = '<div class="idle-note"><span>PRACTICE GIVES NO REWARDS. JUST GET BETTER</span></div>';
     $('r-rank').hidden = true; $('r-xp').innerHTML = ''; $('r-pass').innerHTML = ''; $('r-daily').innerHTML = '';
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+    this.resultsOn(); // the music comes back on the results
   },
+  /** the results box: the music comes back, and the emerald counter behind it shows what you have now (it only updated during play) */
+  resultsOn() { $('scr-results').hidden = false; Music.set(true); this.setText('hud-em', String(Save.data.emeralds)); },
   hideOverlays() { $('scr-results').hidden = true; $('scr-pause').hidden = true; $('st-pick').hidden = true; $('scr-modes').hidden = true; $('subs').hidden = true; },
   /* ---------- spins ---------- */
   openSpins() { this.show('spins'); this.renderSpins(true); },

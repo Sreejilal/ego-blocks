@@ -230,6 +230,8 @@ img.px, canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 .sub-wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
 .sub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sub-head h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: .9; text-shadow: 4px 4px 0 var(--ink); }
+#scr-story .st-ev { scroll-margin-top: 96px; }
+#scr-story .sub-head { position: sticky; top: 0; z-index: 4; padding-block: 8px; background: #090b16; box-shadow: 0 -16px 0 #090b16; } /* STORY opens scrolled to your next event: on a short phone screen BACK used to be above the top edge */
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .tab { font-family: var(--font-display); font-size: 26px; padding: 6px 16px 9px; background: var(--slate); border: var(--px) solid var(--ink); color: var(--muted); cursor: pointer; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35); }
 .tab[aria-selected="true"] { background: var(--text); color: var(--ink); }
@@ -1136,6 +1138,7 @@ body.rk-abil #touch [data-act="ab0"], body.rk-abil #touch [data-act="ab1"], body
 #touch .tb.tut-glow { background: var(--gold); animation: fsPulse .7s steps(2) infinite; }
 .tut-gate { position: absolute; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgba(9,11,22,.55); cursor: pointer; text-align: center; pointer-events: auto; }
 .tut-gate[hidden] { display: none; }
+.tut-gate > .label { color: var(--text); font-size: 13px; padding: 6px 12px; background: rgba(9,11,22,.78); } /* the first thing a new player reads: it was small light grey over the pitch */
 #hud:has(.tut-gate:not([hidden])) .tutbox { visibility: hidden; } /* the box shows once you click */
 .tg-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(64px, 12vw, 120px); line-height: .9; color: var(--text); text-shadow: 6px 6px 0 var(--ink); }
 .tg-title em { font-style: normal; color: #3d7dff; }
@@ -1501,6 +1504,7 @@ body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .fr-empty { margin: 4px 0; line-height: 1.5; }
 .fr-foot { display: grid; gap: 4px; border-top: 2px solid var(--slate-3); padding-top: 8px; }
 .fr-foot .label { font-size: 10px; }
+@media (min-width: 861px), (max-height: 520px) and (orientation: landscape) { body.fr-lobby:not(.fr-open) #scr-lobby { padding-right: calc(var(--safe-area-inset-right, env(safe-area-inset-right, 0px)) + 42px); } } /* the folded FRIENDS tab on the right edge used to cover the end of the rank card */
 @media (min-width: 1000px) and (min-height: 600px) { body.fr-lobby .fr-panel { max-height: calc(100% - 365px); min-height: 300px; } } /* stops above the rank card */
 @media (min-width: 1180px) { body.fr-open #scr-pause { padding-right: 330px; } body.fr-open.fr-online #scr-online { padding-right: 330px; } } /* the pause menu and the room screen move over to make room */
 @media (max-height: 500px) { .fr-panel { top: calc(8px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); max-height: calc(100% - 16px); padding: 10px; gap: 6px; } .fr-foot .label { display: none; } }
@@ -15770,7 +15774,7 @@ const TeamUI = {
     click('sq-auto', () => { const d = Save.data; d.autoSubs = d.autoSubs === false; Save.save(); this.render(); UI.toast(d.autoSubs ? 'AUTO SUBS ON: TIRED PLAYERS COME OFF BY THEMSELVES' : 'AUTO SUBS OFF: USE SUBS IN THE PAUSE MENU', 'gold'); });
     click('lr-spins', () => UI.show('spins'));
     window.addEventListener('resize', () => { if (UI.cur === 'team' && this.tab === 'squad') this.layoutPitch(); });
-    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('tv').hidden) this.closeTeam(); else if (e.code === 'Escape' && !$('pv').hidden) { $('pv').hidden = true; this.render(); } });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('tv').hidden) { e.preventDefault(); this.closeTeam(); } else if (e.code === 'Escape' && !$('pv').hidden) { e.preventDefault(); $('pv').hidden = true; this.render(); } }); // preventDefault: ESC closed a box, so the screen stays (UI's ESC checks it)
     document.querySelector('#scr-team .cl-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; Sfx.click(); this.setTab(b.dataset.tab); });
     // SQUAD: tap a spot, then one of your players; tap the grass for the TEAM VIEW
     const pick = (e) => {
@@ -16239,7 +16243,7 @@ const UI = {
       </div>
       <div class="lobby-main">
         <h1 class="title"><span class="t1">SCOR<em class="t2">Z</em></span></h1>
-        <p class="tagline">Voxel football, 3v3 up to 5v5. Pick a style, find your Flow, climb from Wood to Obsidian.</p>
+        <p class="tagline">Voxel football, 1v1 up to 5v5. Pick a style, find your Flow, climb from Wood to Obsidian.</p>
         <nav class="menu" aria-label="Main menu">
           <button class="btn friends" id="go-online" type="button">PLAY ONLINE <span class="sub">RANDOM OR FRIENDS</span></button>
           <button class="btn blue play" id="go-quick" type="button">PLAY <span class="sub" id="quick-sub">QUICK MATCH &middot; 4V4</span></button>
@@ -16966,6 +16970,8 @@ const UI = {
       if (e.code === 'Escape' && !$('friend-card').hidden) { $('friend-card').hidden = true; return; }
       if (e.code === 'Escape' && !$('scr-daily').hidden) { $('scr-daily').hidden = true; return; }
       if (e.code === 'Escape' && (this.cur === 'spins' || this.cur === 'locker' || this.cur === 'howto' || this.cur === 'profile' || this.cur === 'pass' || this.cur === 'goals' || this.cur === 'online' || this.cur === 'ranks') && !this.spinning && !(e.target && e.target.tagName === 'INPUT')) this.show('lobby');
+      // STORY, MY CLUB and TRAINING too (BACK goes where you came from), but a box open on them (a picker, TEAM VIEW, VIEW PLAYER) closes first
+      else if (e.code === 'Escape' && !e.defaultPrevented && (this.cur === 'story' || this.cur === 'team' || this.cur === 'train') && !Movie.on && $('tv').hidden && ![...document.querySelectorAll('.overlay')].some((o) => !o.hidden && o.getClientRects().length) && !(e.target && e.target.tagName === 'INPUT')) $(this.cur === 'story' ? 'story-back' : this.cur === 'team' ? 'team-back' : 'train-back').click();
     });
   },
   show(name) {
@@ -17173,7 +17179,7 @@ const UI = {
       }
     }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').hidden = true; }
-    if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.lockHint(); }
+    if (this.hintT > 0 && !Game.gate && !Game.intro) { this.hintT -= dt; if (this.hintT <= 0) this.lockHint(); } // its seconds start when play does: not behind TAP TO PLAY or the intro
     this.drawMinimap(m);
     this.updateLabels(m, dt);
     Touch.update(m, dt);
@@ -17183,7 +17189,7 @@ const UI = {
   },
   lockHint() {
     const h = $('hint'); if (!h) return;
-    if (!Game.playing()) { h.hidden = true; return; }
+    if (!Game.playing() || Game.gate || Game.intro) { h.hidden = true; return; } // TAP TO PLAY and the intro have their own words
     let txt = '';
     const fk = Game.match && Game.match.human && Game.match.human.fkHold; // your free kick
     if (fk && this.hintT > 0 && !(Input.lockFailed || (!Input.locked && !Input.usingPad && !Touch.on))) txt = Touch.on && !Input.usingPad ? 'DRAG TO AIM · STICK CURVES · TYPE CHANGES THE KICK · HOLD SHOOT' : Input.usingPad ? 'RIGHT STICK AIMS · LEFT STICK CURVES · LT CHANGES THE KICK · HOLD RT' : 'MOUSE AIMS · A D CURVE · RMB CHANGES THE KICK · HOLD LMB'; // free kicks
@@ -17415,7 +17421,7 @@ const UI = {
       : `<span class="label">DAILY CHALLENGE · ${esc(D.name)} · ${D.done ? 'DONE' : D.prog + ' / ' + D.goal}</span>`;
     if (r.goalsDone && r.goalsDone.length) $('r-daily').innerHTML += r.goalsDone.map((t) => `<span class="label pl-tier">GOAL DONE: ${esc(t)}</span>`).join('');
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+    this.resultsOn(); // the music comes back on the results
   },
   /** CrazyGames only: after a match that paid emeralds, WATCH AN AD: x2 EMERALDS (a rewarded ad: you choose it, it pays
       when the ad has finished). Hidden while the end of match ad runs, where their ads are off, with an ad blocker (a
@@ -17437,7 +17443,7 @@ const UI = {
     o.busy = true; this.rewardOffer();
     Portal.rewarded(() => {
       o.busy = false; o.got = true;
-      Save.data.emeralds += o.em; Save.save();
+      Save.data.emeralds += o.em; Save.save(); this.setText('hud-em', String(Save.data.emeralds));
       const t = $('r-tot'); if (t) { t.textContent = '+' + o.em * 2; t.classList.add('ad-bump'); }
       Sfx.coin(); this.rewardOffer();
     }, (err) => {
@@ -17457,7 +17463,7 @@ const UI = {
     if (S) $('r-earn').insertAdjacentHTML('afterbegin', `<div class="st-res ${S.ok ? 'ok' : 'no'}"><b>${S.ok ? 'EVENT DONE' : 'NOT YET'}: ${esc(S.e.title)}</b><span>GOAL: ${Story.goalText(S.e.goal)}</span>${S.first ? S.got.map((t) => `<span class="st-got">${esc(t)}</span>`).join('') : S.ok ? '<span>YOU HAD THIS EVENT\'S REWARD ALREADY</span>' : '<span>TRY AGAIN. THE REWARD IS STILL WAITING</span>'}</div>`); // STORY: the training arc
     $('r-rank').hidden = true; $('r-xp').innerHTML = ''; $('r-pass').innerHTML = ''; $('r-daily').innerHTML = '';
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true);
+    this.resultsOn();
     if (o.got.length) Sfx.fanfare(2);
   },
   /** the tutorial is done: a first-time reward and a button straight into a quick match */
@@ -17469,7 +17475,7 @@ const UI = {
     $('r-earn').innerHTML = first ? `<div class="tot"><span>FIRST TIME BONUS</span><span>+${TUT_REWARD}</span></div>` : '<div class="idle-note"><span>YOU CAN PLAY IT AGAIN ANY TIME FROM HOW TO PLAY</span></div>';
     $('r-rank').hidden = true; $('r-xp').innerHTML = ''; $('r-pass').innerHTML = ''; $('r-daily').innerHTML = '';
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+    this.resultsOn(); // the music comes back on the results
   },
   /** free kick practice: your score, your best, what happened to each kick */
   showPractice(r) {
@@ -17481,8 +17487,10 @@ const UI = {
     $('r-earn').innerHTML = '<div class="idle-note"><span>PRACTICE GIVES NO REWARDS. JUST GET BETTER</span></div>';
     $('r-rank').hidden = true; $('r-xp').innerHTML = ''; $('r-pass').innerHTML = ''; $('r-daily').innerHTML = '';
     $('hint').hidden = true;
-    $('scr-results').hidden = false; Music.set(true); // the music comes back on the results
+    this.resultsOn(); // the music comes back on the results
   },
+  /** the results box: the music comes back, and the emerald counter behind it shows what you have now (it only updated during play) */
+  resultsOn() { $('scr-results').hidden = false; Music.set(true); this.setText('hud-em', String(Save.data.emeralds)); },
   hideOverlays() { $('scr-results').hidden = true; $('scr-pause').hidden = true; $('st-pick').hidden = true; $('scr-modes').hidden = true; $('subs').hidden = true; },
   /* ---------- spins ---------- */
   openSpins() { this.show('spins'); this.renderSpins(true); },
@@ -17797,7 +17805,7 @@ const Game = {
   onboard() {
     Save.data.onboarded = true; Save.save();
     this.startMatch('quick', { noIntro: true }); // straight in: no intro or position picker on the very first match
-    this.gate = true; // the match waits at kickoff until the click
+    this.gate = true; UI.lockHint(); // the match waits at kickoff until the click (and the controls line waits too)
     Touch.tipShown = false; // the phone tip shows the first time they reach the start screen instead
     $('tg-go').textContent = Touch.on ? 'TAP TO PLAY' : 'CLICK TO PLAY';
     const K = KeyPics, keys = $('tg-keys');
@@ -17812,7 +17820,7 @@ const Game = {
   gateGo() {
     this.gate = false;
     $('tut-gate').hidden = true;
-    Sfx.init(); Touch.autoFs(); Input.requestLock();
+    Sfx.init(); Touch.autoFs(); Input.requestLock(); UI.lockHint(); // the controls line shows now, with its full time
   },
   /** SKIP (the button, ENTER, or the pause menu): straight into a real match, no menus in between */
   skipTutorial() {
