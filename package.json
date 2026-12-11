@@ -8,6 +8,7 @@
     "build:crazygames": "node build.js --crazygames",
     "covers": "node tools/covers.js",
     "videos": "node tools/videos.js",
+    "reel": "node tools/reel.js",
     "ad": "node tools/ad.js",
     "server": "node server/server.js",
     "test": "node test/check.js",
