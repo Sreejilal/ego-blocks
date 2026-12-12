@@ -6,6 +6,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const KEYS3 = ['KeyQ', 'KeyE', 'KeyR']; // shown with KeyNames.of: Q E R, or A E R on a French keyboard
 
 const SPOT_EVERY = 3200; // ms between modes in the start screen spotlight
+const EM_COUNTERS = ['lob-em', 'hud-em', 'spin-em', 'cl-em-n']; // every emerald counter (UI.emShow)
+const EM_WAIT = 0.35, EM_HOLD = 0.8; // +N shows this long before the number counts up, and stays this long after
 const UI = {
   labels: [], toastsN: 0, bannerT: 0, spinning: false, spinKind: 'style', lockerTab: 'style', lockerSel: null, skinSlot: 'hair',
   init() {
@@ -811,7 +813,7 @@ const UI = {
   renderLobby() {
     const d = Save.data, tier = tierOf(d.rp);
     const em = iconURL('emerald');
-    $('lob-em-ico').src = em; $('lob-em').textContent = d.emeralds;
+    $('lob-em-ico').src = em; this.emShow('lob-em');
     $('btn-mute').textContent = d.settings.mute ? 'SOUND OFF' : d.settings.music === false ? 'MUSIC OFF' : 'SOUND ON';
     $('btn-gfx').textContent = 'GRAPHICS: ' + d.settings.quality.toUpperCase();
     const sz = Game.sizeFor('ranked'), qs = Game.sizeFor('quick'); // a new player's first matches are smaller, and the buttons say so
@@ -853,7 +855,7 @@ const UI = {
     const p = m.human;
     $('hud-mode').textContent = m.cfg.name + (m.mode === 'duel' || m.fk || m.tut || m.drill ? '' : ' · ' + m.size + 'V' + m.size) + (m.cfg.ranked ? ' · VS ' + TIER_NAMES[m.tier] : '');
     $('hud-badge').src = badgeURL(tierOf(Save.data.rp)); $('hud-badge').hidden = !m.cfg.ranked;
-    $('hud-em-ico').src = iconURL('emerald'); $('hud-em').textContent = Save.data.emeralds;
+    $('hud-em-ico').src = iconURL('emerald'); this.emSet('hud-em');
     for (const t of [0, 1]) { // the score bar wears each club's shirt
       const s = TEAM[t], el = $('sc' + t).parentElement;
       el.style.background = s.kit.shirt; el.style.color = hexLum(s.kit.shirt) > 0.55 ? 'var(--ink)' : 'var(--text)';
@@ -897,6 +899,53 @@ const UI = {
     this.lockHint();
   },
   setText(id, v) { const c = this.hudCache; if (c[id] !== v) { c[id] = v; $(id).textContent = v; } },
+  /* ---------- emerald counters (owner, Dec 2026: "when you get emeralds it should show 500, then to the side smaller +250, then the number
+     goes up"). emSeen is the total the player has seen. When a counter (start screen, match, SPINS, MY CLUB) is on screen and the total is
+     higher, +N slides in beside it, then the number counts up with soft ticks and a coin, once: the other counters then just show it.
+     Spending shows the new total at once. Hidden counters wait: on a phone (no counter in matches) the start screen counts up. Test robots (navigator.webdriver) get the number at once unless UI.emTest ---------- */
+  emWatch() { // every frame from Game.loop: catches emeralds from anywhere (daily gift, codes, selling, the ad...)
+    const v = Save.data.emeralds; if (v === this.emLast) return;
+    this.emLast = v;
+    for (const id of EM_COUNTERS) this.emShow(id);
+  },
+  /** show the total right away, no counting (a match starting) */
+  emSet(id) { const el = $(id); if (!el) return; this.emEnd(el); el._shown = Save.data.emeralds; el.textContent = el._shown; },
+  emShow(id) {
+    const el = $(id); if (!el) return;
+    const v = Save.data.emeralds, R = el._roll;
+    if (this.emSeen == null) this.emSeen = v; // the total the player has seen on any counter
+    if (R) { if (v > R.to) { this.emSeen = v; this.emRoll(el, R.cur, v); } else if (v < R.to) { this.emSeen = Math.min(this.emSeen, v); this.emSet(id); } return; }
+    if (el._shown === v) return;
+    if (el._shown == null || v <= this.emSeen) { this.emSeen = Math.min(this.emSeen, v); el._shown = v; el.textContent = v; return; } // spent, or already counted up on another counter
+    if (!el.getClientRects().length) return; // hidden: the next counter you see counts up
+    const from = this.emSeen; this.emSeen = v;
+    if ((navigator.webdriver && !this.emTest) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { el._shown = v; el.textContent = v; return; }
+    this.emRoll(el, from, v);
+  },
+  emEnd(el) {
+    if (el._roll) { cancelAnimationFrame(el._roll.raf); el._roll = null; }
+    clearTimeout(el._plusT); el.classList.remove('em-going');
+    const plus = el.parentElement && el.parentElement.querySelector('.em-plus'); if (plus) plus.remove();
+  },
+  emRoll(el, from, to) {
+    this.emEnd(el);
+    const plus = document.createElement('span'); plus.className = 'em-plus'; plus.textContent = '+' + (to - from);
+    el.parentElement.appendChild(plus);
+    requestAnimationFrame(() => plus.classList.add('in')); // slides in beside the number
+    const R = el._roll = { to, cur: from, t0: performance.now() + EM_WAIT * 1000, dur: clamp(0.5 + (to - from) * 0.0012, 0.6, 1.5) * 1000, ticks: 0, raf: 0 };
+    el._shown = to; el.textContent = from; el.classList.add('em-going');
+    const step = (now) => {
+      if (el._roll !== R) return;
+      const k = clamp((now - R.t0) / R.dur, 0, 1), cur = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      if (cur !== R.cur) { R.cur = cur; el.textContent = cur; }
+      const tk = Math.floor(k * 10); if (k > 0 && k < 1 && tk > R.ticks) { R.ticks = tk; Sfx.count(k); }
+      if (k < 1) { R.raf = requestAnimationFrame(step); return; }
+      el._roll = null; el.classList.remove('em-going');
+      el.classList.remove('em-bump'); void el.offsetWidth; el.classList.add('em-bump'); Sfx.coin();
+      el._plusT = setTimeout(() => { plus.classList.add('out'); el._plusT = setTimeout(() => plus.remove(), 380); }, EM_HOLD * 1000);
+    };
+    R.raf = requestAnimationFrame(step);
+  },
   updateHud(m, dt) {
     const p = m.human; if (!p) return;
     FKHud.update(m); TutHud.update(m); ShotHud.update(m); Tips.update(m, dt);
@@ -919,7 +968,6 @@ const UI = {
       const H = m.heist, key = H.v[0].join() + '|' + H.v[1].join();
       if (this.hudCache.vault !== key) { this.hudCache.vault = key; const sq = (a) => a.slice().sort((x, y) => y - x).map((r) => `<i style="background:${RARITY_HEX[RARITIES[r]]}"></i>`).join(''); $('vault0').innerHTML = sq(H.v[0]); $('vault1').innerHTML = sq(H.v[1]); }
     }
-    this.setText('hud-em', String(Save.data.emeralds));
     p.abil.forEach((a, i) => {
       const s = this.slots[i], frac = a.cd > 0 ? a.cd / (a.def.cd) : 0;
       const key = a.cd > 0 ? Math.ceil(frac * 60) + '|' + Math.ceil(a.cd) : 'ready'; // never 'ready' while any cooldown is left, so the last moment always redraws
@@ -1250,7 +1298,7 @@ const UI = {
     o.busy = true; this.rewardOffer();
     Portal.rewarded(() => {
       o.busy = false; o.got = true;
-      Save.data.emeralds += o.em; Save.save(); this.setText('hud-em', String(Save.data.emeralds));
+      Save.data.emeralds += o.em; Save.save(); this.emShow('hud-em');
       const t = $('r-tot'); if (t) { t.textContent = '+' + o.em * 2; t.classList.add('ad-bump'); }
       Sfx.coin(); this.rewardOffer();
     }, (err) => {
@@ -1297,14 +1345,14 @@ const UI = {
     this.resultsOn(); // the music comes back on the results
   },
   /** the results box: the music comes back, and the emerald counter behind it shows what you have now (it only updated during play) */
-  resultsOn() { $('scr-results').hidden = false; Music.set(true); this.setText('hud-em', String(Save.data.emeralds)); },
+  resultsOn() { $('scr-results').hidden = false; Music.set(true); this.emShow('hud-em'); }, // the counter behind counts up what the match paid
   hideOverlays() { $('scr-results').hidden = true; $('scr-pause').hidden = true; $('st-pick').hidden = true; $('scr-modes').hidden = true; $('subs').hidden = true; },
   /* ---------- spins ---------- */
   openSpins() { this.show('spins'); this.renderSpins(true); },
   renderSpins(resetReel) {
     const d = Save.data, kind = this.spinKind;
     for (const k of ['style', 'flow', 'skin']) $('tab-' + k).setAttribute('aria-selected', kind === k);
-    $('spin-em-ico').src = iconURL('emerald'); $('spin-em').textContent = d.emeralds;
+    $('spin-em-ico').src = iconURL('emerald'); this.emShow('spin-em');
     const left = 30 - d.pity[kind];
     $('spin-pity').textContent = 'LEGENDARY OR BETTER GUARANTEED IN ' + left + (left === 1 ? ' SPIN' : ' SPINS');
     $('spin-odds').innerHTML = RARITIES.map((r, i) => `<span class="rar" data-r="${r}">${r.toUpperCase()} ${RARITY_ODDS[i]}%</span>`).join('');

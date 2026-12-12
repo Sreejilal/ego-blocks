@@ -327,7 +327,8 @@ const TeamUI = {
     const d = Save.data;
     for (const [k] of TM_TABS) { $('cl-' + k).hidden = k !== this.tab; $('cl-tab-' + k).setAttribute('aria-selected', String(k === this.tab)); }
     $('tm-ovr').innerHTML = `<span>TEAM OVR</span><b>${teamOvr(d)}</b>`;
-    $('cl-em').innerHTML = `<img class="px" alt="" src="${iconURL('emerald')}"><b>${d.emeralds}</b>`;
+    if (!$('cl-em-n')) $('cl-em').innerHTML = `<img class="px" alt="" src="${iconURL('emerald')}"><b id="cl-em-n"></b>`; // made once, so it can count up (UI.emShow)
+    UI.emShow('cl-em-n');
     if (this.tab === 'room') this.renderRoom(); else if (this.tab === 'market') this.renderMarket(); else this.renderSquad();
   },
   renderSquad() {

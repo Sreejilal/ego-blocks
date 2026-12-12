@@ -120,6 +120,12 @@ img.px, canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 .ico { width: 20px; height: 20px; vertical-align: middle; }
 .emer { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 30px; line-height: 1; color: var(--emerald); text-shadow: 3px 3px 0 var(--ink); }
 .emer img { width: 24px; height: 24px; }
+.em-plus { display: inline-block; font-size: .6em; color: #b9ffd9; text-shadow: 2px 2px 0 var(--ink); max-width: 0; padding: 0 3px 3px 0; opacity: 0; overflow: hidden; white-space: nowrap; transform: translateX(-6px); transition: max-width .25s ease-out, opacity .2s ease-out, transform .25s ease-out; } /* +250 beside an emerald counter (UI.emRoll) */
+.em-plus.in { max-width: 6em; opacity: 1; transform: none; }
+.em-plus.out { max-width: 0; opacity: 0; transform: translateY(-8px); transition-duration: .35s; }
+.em-going { color: #b9ffd9; }
+.em-bump { animation: emBump .35s ease-out; }
+@keyframes emBump { 40% { transform: scale(1.22); } }
 
 /* hover feedback only where a real pointer can hover, so taps on phones do not leave buttons stuck shifted */
 @media (hover: hover) {

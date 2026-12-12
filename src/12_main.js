@@ -330,6 +330,7 @@ const Game = {
     rdt = Math.min(rdt, 0.05);
     this.time += rdt;
     Portal.tick();
+    UI.emWatch(); // emeralds went up: the counter on screen counts up
     Sfx.crowdTick(rdt);
     Input.pollPad();
     Net.inviteKeys();

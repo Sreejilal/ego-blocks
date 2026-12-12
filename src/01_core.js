@@ -471,6 +471,8 @@ const Sfx = (() => {
     save() { tone(160, 0.08, { type: 'square', vol: 0.12, slide: 90 }); noise(0.08, { vol: 0.16, type: 'lowpass', freq: 900 }); },
     pickup() { tone(880, 0.05, { type: 'square', vol: 0.07 }); tone(1320, 0.08, { type: 'square', vol: 0.07, delay: 0.06 }); },
     coin() { tone(988, 0.06, { type: 'square', vol: 0.06 }); tone(1319, 0.14, { type: 'square', vol: 0.06, delay: 0.06 }); },
+    /** an emerald counter going up: a soft tick that climbs as it counts (k = 0 to 1) */
+    count(k) { tone(760 + 820 * k, 0.022, { type: 'sine', vol: 0.035 }); },
     boom() { noise(0.9, { vol: 0.45, type: 'lowpass', freq: 900, slide: 70 }); tone(62, 0.55, { type: 'sine', vol: 0.42, slide: 28 }); },
     zap() { tone(1800, 0.12, { type: 'sawtooth', vol: 0.06, slide: 300 }); noise(0.1, { vol: 0.1, type: 'highpass', freq: 3000 }); },
     freeze() { tone(2400, 0.25, { type: 'triangle', vol: 0.07, slide: 3600 }); noise(0.3, { vol: 0.1, type: 'highpass', freq: 4000 }); },
