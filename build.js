@@ -115,7 +115,16 @@ const seoTag = `
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'SCORZ', url: SITE, description: SITE_DESC, image: SITE + 'share.jpg', genre: ['Sports', 'Football'], gamePlatform: ['Web browser', 'Android'], applicationCategory: 'Game', operatingSystem: 'Any', playMode: ['SinglePlayer', 'MultiPlayer'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } })}</script>`;
-const page = pageFor(game, cfTag + seoTag).replace(titleM[0], `<title>${SITE_TITLE}</title>`).replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${SITE_DESC}">`);
+// the icon on shortcuts, home screens and the browser tab (website only: npm run webicons makes the pictures in docs/).
+// Without it phones and computers draw a plain S. Plain file names, so it also works on GitHub Pages
+const iconTag = `
+<meta name="application-name" content="SCORZ">
+<meta name="apple-mobile-web-app-title" content="SCORZ">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">`;
+const page = pageFor(game, cfTag + seoTag + iconTag).replace(titleM[0], `<title>${SITE_TITLE}</title>`).replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${SITE_DESC}">`);
 fs.mkdirSync(path.join(ROOT, 'docs'), { recursive: true });
 // a test build into a temp folder (SCORZ_CG_OUT) leaves the public page alone, so its test server address never ends up on the website
 if (!process.env.SCORZ_CG_OUT) fs.writeFileSync(path.join(ROOT, 'docs', 'index.html'), page);

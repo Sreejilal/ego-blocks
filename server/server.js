@@ -35,6 +35,8 @@ let nextId = 1;
 
 /* ---------- the web page ---------- */
 const PAGE = path.join(__dirname, '..', 'docs', 'index.html');
+// the icon files next to the page, so a shortcut to this address shows the SCORZ icon too
+const ICONS = { '/favicon.ico': 'image/x-icon', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/icon-maskable-512.png': 'image/png', '/apple-touch-icon.png': 'image/png', '/manifest.json': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url.startsWith('/api/')) { api(req, res, url.slice(5)); return; }
@@ -42,6 +44,11 @@ const server = http.createServer((req, res) => {
     fs.readFile(PAGE, (err, data) => {
       if (err) { res.writeHead(500); res.end('Build the game first: npm run build'); return; }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); res.end(data);
+    });
+  } else if (Object.hasOwn(ICONS, url)) {
+    fs.readFile(path.join(path.dirname(PAGE), url.slice(1)), (err, data) => {
+      if (err) { res.writeHead(404); res.end('not found'); return; }
+      res.writeHead(200, { 'Content-Type': ICONS[url], 'Cache-Control': 'public, max-age=86400' }); res.end(data);
     });
   } else if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok ' + rooms.size + ' rooms'); }
   else { res.writeHead(404); res.end('not found'); }
